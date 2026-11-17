@@ -790,7 +790,10 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
+import { storeToRefs } from "pinia";
 import { ElMessage } from "element-plus";
+// 表单草稿放进 Pinia：切页 / 刷新都不丢，详见 stores/profitCalculator.js 顶部说明
+import { useProfitCalculatorStore } from "@/stores/profitCalculator.js";
 import { commissionCategories, returnThresholds, CALC_CONST } from "./dict.js";
 import { calculate, createDefaultForm } from "./calc.js";
 import { useCommon } from "@/hooks/useCommon.js";
@@ -817,7 +820,38 @@ import { formatRateTime } from "@/views/params/columns.js";
 
 const { route, getRouteParams, removeRouteParams } = useCommon();
 
-const form = ref(createDefaultForm());
+/* ================================================================
+   草稿恢复：把表单 / 方案名 / 关联产品从 Pinia 取回来，不再用局部 ref
+   ----------------------------------------------------------------
+   原来 form 是 const form = ref(createDefaultForm())，组件被路由销毁后
+   变量就没了，重新挂载又造一份示例数据 —— 这就是「切页回来数据没了」的根因。
+   store 的生命周期跟着整个应用走，而且配了 persist（localStorage），
+   所以切页、甚至刷新浏览器都能接着上一次的输入继续算。
+   ================================================================ */
+const draft = useProfitCalculatorStore();
+
+// pinia-plugin-persistedstate 在 useStore() 这一刻就已同步把 localStorage 里的
+// 草稿灌回 state，所以这里 form 非空 = 上一轮有没清掉的草稿。后面判断
+// 「要不要跳过首次自动带出」要用它，必须在 initForm 改 state 之前先记下来。
+const restoredFromDraft = !!draft.form;
+
+// 用「默认表单打底 + 草稿值覆盖」，而不是拿草稿整个替换：
+// 以后 createDefaultForm() 加了新字段，旧草稿缺的字段也能补上默认值，
+// 避免 calculate() 读到 undefined 算出 NaN。store 里不 import calc.js，
+// 默认示例值仍然只有这一处定义。
+draft.initForm({ ...createDefaultForm(), ...(draft.form || {}) });
+
+// storeToRefs 拿到的和原来的局部 ref 用法完全一样（都是 .value 可读写），
+// 所以下面几十处 form.value.xxx / v-model 一行都不用改；写入会自动同步回
+// store 并触发 persist 落盘。
+const {
+  form,
+  planName,
+  selectedProductId,
+  productOptions,
+  exchangeRateManual,
+  returnFeeManual,
+} = storeToRefs(draft);
 
 const result = computed(() => calculate(form.value));
 
@@ -827,9 +861,15 @@ const result = computed(() => calculate(form.value));
    ================================================================ */
 const exchangeRateHint = ref("");
 const exchangeRateSyncing = ref(false);
-// 用户手改过就不再被「选产品 prefill」这类自动动作覆盖；
-// 但点「取最新」是明确要最新值的动作，允许覆盖，所以不在这里拦
-const exchangeRateManual = ref(false);
+// exchangeRateManual 现在来自草稿 store（不再是局部 ref）：用户手改过就不再被
+// 「进页面读最新汇率 / 选产品 prefill」这类自动动作覆盖，换页面回来也认得。
+// 点「取最新」是明确要最新值的动作，允许覆盖，所以 handleRefresh 里会清标记。
+
+// 草稿里留着手填汇率时先补一行说明：组件重新挂载后 hint 初始是空的，
+// 而「手改过」分支不会走 applyLatestExchangeRate，不补的话汇率框下面会一片空白。
+if (restoredFromDraft && exchangeRateManual.value) {
+  exchangeRateHint.value = "已保留上次手填的汇率，将按此值参与计算";
+}
 
 /** 用户手改汇率时切换提示；程序化赋值不触发原生 input 事件，不会误标成手改 */
 const markExchangeRateManual = () => {
@@ -888,8 +928,18 @@ const returnFeeHint = ref("");
 // 请求序号：连续调整尺寸/重量时，防止先发后到的旧响应覆盖最新一次带出结果
 let returnFeeSeq = 0;
 
-/** 用户手改输入框时切换提示；程序化赋值不触发原生 input 事件，不会误标成 manual */
+// 下面这个 watch 带 { immediate: true }，组件一挂载就会查表并写回输入框。
+// 恢复草稿时若直接放行，用户上一次手填的退货费会被查表值盖掉 —— 等于
+// 「数据留住了、又被系统改回去」。所以只在「本次是恢复草稿 + 草稿标记了手改」
+// 时跳过首次带出；这个开关是 setup 内的局部标记，用完即消费、不落盘。
+// 之后用户改尺寸 / 重量让计费重变化 → key 变了 → 照常重新带出，原设计不变。
+let skipFirstReturnFeeFill = restoredFromDraft && returnFeeManual.value;
+
+/** 用户手改输入框时切换提示并打标记；程序化赋值不触发原生 input，不会误标 */
 const markReturnFeeManual = () => {
+  // 标记要跟着草稿一起存：下次切回来才知道「这个值是人填的，别自动覆盖」。
+  // 原来的版本只改了一行提示文字，并没有真正拦住自动带出。
+  returnFeeManual.value = true;
   returnFeeHint.value = "已手动修改，将按此值参与计算";
 };
 
@@ -904,6 +954,14 @@ const markReturnFeeManual = () => {
 watch(
   () => `${result.value.sizeTierKey}|${result.value.billWeightLb}`,
   async () => {
+    // 恢复草稿且手改过：保留草稿里的退货费，跳过挂载时的第一次自动带出。
+    // 放在最前面连请求都不发，避免提示刚显示又被查表结果冲掉。
+    if (skipFirstReturnFeeFill) {
+      skipFirstReturnFeeFill = false;
+      returnFeeHint.value =
+        "已保留上次手填的尾程退货费；改动尺寸或重量后会重新按计费重带出";
+      return;
+    }
     const seq = ++returnFeeSeq;
     const tier = result.value.sizeTierKey;
     const lb = Number(result.value.billWeightLb);
@@ -918,6 +976,8 @@ watch(
       if (seq !== returnFeeSeq) return; // 已有更新的请求，丢弃这次结果
       if (vo?.matched && vo.fee_usd != null) {
         form.value.returnFeeUsd = Number(vo.fee_usd);
+        // 当前值来自字典带出，不再是手填：下次恢复草稿时不必再跳过自动带出。
+        returnFeeManual.value = false;
         const basis = vo.fee_type === "FORMULA" ? "按续重公式算出" : "固定档";
         // 提示里直接写命中的分组名，用户一眼能看出取的是哪一档；
         // 计费重是唯一需要用户给的量，尺寸分段由 calc.js 自动判定、不需手选
@@ -943,12 +1003,11 @@ const unitLabel = computed(() =>
 /* ================================================================
    关联产品（可选）：远程搜索 → 选中带出 → 保存时联动 product_fba_fee
    ================================================================ */
-const selectedProductId = ref(null);
-const productOptions = ref([]);
+// selectedProductId / productOptions / planName 已由上方 storeToRefs 从草稿取回，
+// 这里只留纯瞬时的加载与保存状态 —— 它们不该被持久化，刷新后必须重新置位。
 const optionsLoading = ref(false);
 const prefillLoading = ref(false);
 const saving = ref(false);
-const planName = ref("");
 
 const searchProducts = async (keyword) => {
   optionsLoading.value = true;
@@ -956,10 +1015,23 @@ const searchProducts = async (keyword) => {
     // 失败不额外提示：request 拦截器已统一弹错
     // 后端返回 DictOptionVO（code/name），这里映射成 el-select 需要的 value/label
     const list = await getProductOptions(keyword);
-    productOptions.value = (list || []).map((o) => ({
+    const fetched = (list || []).map((o) => ({
       value: o.code,
       label: o.name,
     }));
+    // 恢复草稿后 onMounted 会重新拉一次选项，可能把草稿里存的那条「已关联产品」
+    // 冲掉；搜索关键词时它也不一定在结果里。把当前选中项补回去，el-select
+    // 才不会显示成一串裸 id。只补这一条，不把旧结果混进新搜索里。
+    const selected = (productOptions.value || []).find(
+      (o) => String(o.value) === String(selectedProductId.value)
+    );
+    if (
+      selected &&
+      !fetched.some((o) => String(o.value) === String(selected.value))
+    ) {
+      fetched.unshift(selected);
+    }
+    productOptions.value = fetched;
   } catch (e) {
     /* ignore */
   } finally {
@@ -1304,6 +1376,9 @@ const handleReset = () => {
   form.value = createDefaultForm();
   // 示例数据的汇率是前端常量 6.68（只在接口挂了时兜底），重置后要重新对齐最新汇率
   exchangeRateManual.value = false;
+  // 表单既然回到示例值，尾程退货费也该重新按计费重带出，不能继续留着
+  // 「用户手改过」的标记，否则下次切页回来会被误当成手填值保护起来。
+  returnFeeManual.value = false;
   loadLatestExchangeRate();
   ElMessage.success("已重置为示例数据");
 };
@@ -1338,8 +1413,10 @@ const handleClear = () => {
     targetMargin: form.value.targetMargin,
     useMinCommission: false,
   };
-  // 清空重算也回到「当前生效汇率」；手改标记随之清掉
+  // 清空重算也回到「当前生效汇率」；两个手改标记随之清掉，
+  // 让尾程退货费重新按尺寸 / 重量带出，而不是被当成上次手填值保留。
   exchangeRateManual.value = false;
+  returnFeeManual.value = false;
   loadLatestExchangeRate();
 };
 </script>

@@ -1,6 +1,11 @@
 import cookies from "js-cookie";
 import { ElMessage } from "element-plus";
 import { useUser } from "@/hooks/useUser.js";
+// 退出登录时要把利润测算草稿一起清掉（键名与 store 的 persist key 共用一个常量）
+import {
+  useProfitCalculatorStore,
+  PROFIT_DRAFT_KEY,
+} from "@/stores/profitCalculator.js";
 
 // ==================== 登录 & 存储 ====================
 
@@ -14,6 +19,20 @@ export function removeAllLoginInfo() {
   } catch (error) {
     console.error("[removeAllLoginInfo]", error);
   }
+
+  // 利润测算草稿属于「当前会话填了一半的数据」，退出登录（含接口 401 被动登出）
+  // 时一并清掉，否则换个账号进来会看到上一个人留下的数字。
+  // 先 $reset 清内存：SPA 跳登录页并不刷新页面，只删 localStorage 的话
+  // Pinia 里的旧 state 还在，下一次输入又会被 persist 写回去。
+  try {
+    useProfitCalculatorStore().$reset();
+  } catch (error) {
+    console.error("[removeAllLoginInfo] clear profit draft", error);
+  }
+  // 再删落盘 key：必须放在 $reset 之后 —— $reset 会触发 persist 把初始 state
+  // 重新写一遍，先删的话马上就会被写回来。
+  removeLocalStorage(PROFIT_DRAFT_KEY);
+
   cookies.remove("Authorization");
   removeLocalStorage("user");
 }

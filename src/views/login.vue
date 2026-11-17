@@ -1,119 +1,258 @@
 <template>
-  <div class="login-page">
-    <!-- 背景装饰 -->
-    <div class="bg-decoration">
-      <div class="circle circle-1"></div>
-      <div class="circle circle-2"></div>
-      <div class="circle circle-3"></div>
+  <!--
+    两步式登录页。
+    showLogin = false → 首屏欢迎态：品牌行（标志 + 系统名同一行）/ 欢迎语 / 「登录」按钮
+    showLogin = true  → 欢迎语原地淡出、品牌行整体上移，居中的登录面板浮出
+    两态共用同一套 --login-* 配色变量，保证前后颜色搭配一致。
+  -->
+  <div class="login-shell" :class="{ 'is-login': showLogin }">
+    <!-- 背景：刻意不用参考图里的虚化光斑 / 蓝紫 DNA，改成细网格 + 大圆弧 + 斜切色带，
+         偏「工程图纸」的克制感，和后台里那些表格、费率页更搭。
+         --login-bg-image 是留的换图口子：以后要换背景图，只改这一行变量即可。 -->
+    <div class="login-bg" aria-hidden="true">
+      <svg
+        class="bg-arcs"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+      >
+        <circle cx="1180" cy="120" r="520" />
+        <circle cx="1180" cy="120" r="700" />
+        <circle cx="240" cy="820" r="430" />
+      </svg>
+      <div class="bg-band"></div>
     </div>
 
-    <!-- 登录卡片 -->
-    <div class="login-card">
-      <!-- 标题区域 -->
-      <div class="login-header">
-        <h1 class="title">欢迎回来</h1>
-        <p class="subtitle">请登录您的账户</p>
+    <!-- 登录态只留极淡的一层，不再把背景盖成纯白（详见样式里的 .login-scrim）：
+         细网格和圆弧始终可见，表单卡靠自身边框 + 阴影浮起来。
+         品牌层和面板都在它之上，不受这一层影响。 -->
+    <div class="login-scrim" aria-hidden="true"></div>
+
+    <!-- 品牌组拆成两层：
+         1) brand-lockup 是「标志 + 系统名」的横向组合，两者视觉等大、同一行，
+            两态都保留，只用 translateY 做整体上移（不再做竖排→横排的切换）；
+         2) brand-copy 是首屏问候语，登录态原地淡出，不做任何位移动画。
+         用同一套 DOM 改状态而不是两套界面淡入淡出，是为了保住「向上平移」的连贯观感。 -->
+    <div class="brand-layer" aria-hidden="true">
+      <div class="brand-lockup">
+        <span class="brand-mark">
+          <svg viewBox="0 0 24 24" role="img" aria-label="宸曜星屿">
+            <!-- 四角星 + 一道地平线：「星」与「屿」的抽象，纯几何、不依赖图片资源 -->
+            <path
+              d="M12 1.6c.7 5.6 5 9.9 10.4 10.4-5.4.5-9.7 4.8-10.4 10.4-.7-5.6-5-9.9-10.4-10.4C7 11.5 11.3 7.2 12 1.6Z"
+            />
+            <path class="mark-base" d="M3.5 21.4h17" />
+          </svg>
+        </span>
+        <span class="brand-name">{{ systemTitle }}</span>
       </div>
+      <div class="brand-copy">
+        <h1 class="brand-title">欢迎回来</h1>
+        <p class="brand-subtitle">登录以使用完整功能</p>
+      </div>
+    </div>
 
-      <!-- 表单区域 -->
-      <div class="login-form">
-        <div class="form-item">
-          <div
-            class="input-wrapper"
-            :class="{ focused: nameInputFocus, filled: form.username }"
-          >
-            <User class="input-icon" />
-            <input
-              v-model="form.username"
-              type="text"
-              class="input-field"
-              placeholder="请输入用户名"
-              @focus="nameInputFocus = true"
-              @blur="nameInputFocus = false"
-            />
-          </div>
-        </div>
+    <!-- 首屏动作：只保留「登录」，参考图里的「注册」和 Administrator 快捷入口
+         在本系统里都没有对应业务（角色由登录后后端下发），所以不放。
+         「亚马逊运营决策系统」这行说明也已按需求去掉，首屏不再堆重复文案。 -->
+    <div class="welcome-action">
+      <button type="button" class="primary-btn welcome-btn" @click="openLogin">
+        <el-icon class="btn-icon"><User /></el-icon>
+        <span>登录</span>
+      </button>
+    </div>
 
-        <div class="form-item">
-          <div
-            class="input-wrapper"
-            :class="{ focused: passwordInputFocus, filled: form.password }"
-          >
-            <Lock class="input-icon" />
-            <input
-              v-model="form.password"
-              type="password"
-              class="input-field"
-              placeholder="请输入密码"
-              @focus="passwordInputFocus = true"
-              @blur="passwordInputFocus = false"
-            />
-          </div>
-        </div>
-
-        <div class="form-options">
-          <el-checkbox v-model="checked">记住我</el-checkbox>
-          <a href="javascript:;" class="forgot-link">忘记密码？</a>
-        </div>
-
+    <!-- 登录面板：图二那张表单卡，改为居中显示。
+         v-show 而不是 v-if —— 关闭再打开时组件不销毁，用户已填的用户名不会丢。 -->
+    <transition name="panel">
+      <section v-show="showLogin" class="login-panel">
+        <!-- 参考图右上角的 × 在网页里没有「关掉什么」的语义，
+             这里让它承担「收起登录框、回到首屏」这个明确动作。 -->
         <button
-          class="login-btn"
-          :class="{ loading: isNavigating }"
-          @click="handleLogin"
+          type="button"
+          class="panel-close"
+          aria-label="关闭登录框"
+          @click="closeLogin"
         >
-          <span v-if="!isNavigating">登 录</span>
-          <span v-else class="loading-text">
-            <i class="loading-spinner"></i>
-            登录中...
-          </span>
+          <el-icon><Close /></el-icon>
         </button>
-      </div>
 
-      <!-- 底部提示 -->
-      <div class="login-footer">
-        <div class="divider">
-          <!-- <span>示例提示</span> -->
+        <!-- 去掉了「请输入账号和密码」这行说明：输入框自己就有常驻标签，
+             再写一遍属于重复文案，也让标题和表单挤在一起。 -->
+        <div class="panel-head">
+          <span class="panel-eyebrow">CYXY ADMIN</span>
+          <h2>登录</h2>
         </div>
-        <!-- <p class="tip">
-          <el-icon class="tip-icon"><InfoFilled /></el-icon>
-          初始账号：macong / 123456（登录后请尽快修改密码）
-        </p> -->
-      </div>
-    </div>
 
-    <!-- 版权信息：改为展示当前版本号，随 version.json 自动更新 -->
-    <div class="copyright">Version {{ appVersion }}</div>
+        <!-- 用原生 form 包起来，回车即可提交；不用再手动绑 keyup -->
+        <form class="panel-form" @submit.prevent="handleLogin">
+          <!-- 浮动标签输入框：
+               1) 没有 placeholder，提示文字是这个真实的 <span class="field-label">，
+                  所以打字后它不会消失，只会缩小上移（用户随时知道这栏填的是什么）；
+               2) 用 label[for] + input[id] 关联而不是把 input 包在 <label> 里，
+                  是为了让「显示密码」按钮不落在 label 内部——否则点按钮会连带触发
+                  label 的默认聚焦行为，把刚失焦的框又点亮一下；
+               3) is-float = 当前聚焦 或 已经有内容，两个条件覆盖
+                  「点进来就浮起」「清空但还没离开时仍浮着」「清空并离开才落回」。 -->
+          <div
+            class="field"
+            :class="{
+              'is-float': isFieldFloat('username'),
+              'is-focused': focusedField === 'username',
+            }"
+          >
+            <span class="field-input">
+              <el-icon class="field-icon"><User /></el-icon>
+              <input
+                id="login-username"
+                v-model="form.username"
+                type="text"
+                autocomplete="username"
+                @focus="focusedField = 'username'"
+                @blur="focusedField = ''"
+              />
+              <label for="login-username" class="field-label">用户名</label>
+            </span>
+          </div>
+
+          <div
+            class="field"
+            :class="{
+              'is-float': isFieldFloat('password'),
+              'is-focused': focusedField === 'password',
+            }"
+          >
+            <span class="field-input">
+              <el-icon class="field-icon"><Lock /></el-icon>
+              <input
+                id="login-password"
+                v-model="form.password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                @focus="focusedField = 'password'"
+                @blur="focusedField = ''"
+              />
+              <label for="login-password" class="field-label">密码</label>
+              <!-- 密码显隐是纯前端切换，不碰登录逻辑；type=button 避免误触发 submit -->
+              <button
+                type="button"
+                class="eye-btn"
+                :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+                @click="showPassword = !showPassword"
+              >
+                <el-icon><View v-if="showPassword" /><Hide v-else /></el-icon>
+              </button>
+            </span>
+          </div>
+
+          <div class="form-row">
+            <!-- 「记住我」做成真功能：只记用户名，绝不存密码（见脚本里的 REMEMBER_KEY） -->
+            <el-checkbox v-model="remember">记住我</el-checkbox>
+            <!-- 后台系统没有自助找回密码流程，这里给出明确指引而不是留个死链接 -->
+            <a
+              href="javascript:;"
+              class="forgot-link"
+              @click.prevent="handleForgot"
+              >忘记密码？</a
+            >
+          </div>
+
+          <button
+            type="submit"
+            class="primary-btn submit-btn"
+            :disabled="isNavigating"
+          >
+            <template v-if="!isNavigating">
+              <span>登 录</span>
+              <el-icon class="btn-arrow"><Right /></el-icon>
+            </template>
+            <span v-else class="loading-text"
+              ><i class="loading-spinner"></i>登录中...</span
+            >
+          </button>
+        </form>
+
+        <div class="panel-foot">Version {{ appVersion }}</div>
+      </section>
+    </transition>
+
+    <!-- 首屏底部版本号；登录态时收进面板底部，避免同一屏出现两处 -->
+    <div v-show="!showLogin" class="copyright">Version {{ appVersion }}</div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { useUserStore } from "@/stores/user.js";
 import { storeToRefs } from "pinia";
-import { setLocalStorage } from "@/utils/index.js";
-import { useLayoutStore } from "@/stores/layout.js";
-import { User, Lock, InfoFilled } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import cookies from "js-cookie";
+import { User, Lock, View, Hide, Close, Right } from "@element-plus/icons-vue";
+
+import { useUserStore } from "@/stores/user.js";
+import { useLayoutStore } from "@/stores/layout.js";
+import {
+  setLocalStorage,
+  getLocalStorage,
+  removeLocalStorage,
+} from "@/utils/index.js";
 import { login, getMenus } from "@/api/user";
 
-// 当前版本号：取自 version.json，由 vite.config.mjs 的 define 注入为全局常量 __APP_VERSION__。
-// 登录页底部展示版本号时直接引用它，发版只需改 version.json 一处，版权栏会自动同步，
-// 不用像以前那样手动改一行写死的版权文字。
+// 版本号由 vite.config.mjs 把 version.json 注入成全局常量，发版只改 version.json 一处。
 const appVersion = __APP_VERSION__;
+// 系统名读 .env 的 VITE_SYSTEM_TITLE，不在页面里写死「宸曜星屿」，
+// 以后改名不用翻组件。Vite 默认会把 VITE_ 前缀的变量暴露到 import.meta.env。
+const systemTitle = import.meta.env.VITE_SYSTEM_TITLE || "宸曜星屿";
 
+const router = useRouter();
 const layoutStore = useLayoutStore();
 const { isNavigating } = storeToRefs(layoutStore);
-const router = useRouter();
-const nameInputFocus = ref(false);
-const passwordInputFocus = ref(false);
-const checked = ref(false);
-const form = reactive({
-  username: "",
-  password: "",
+
+/* ---------- 两态与表单 ---------- */
+const showLogin = ref(false);
+const showPassword = ref(false);
+const remember = ref(false);
+const form = reactive({ username: "", password: "" });
+
+// 当前拿到焦点的输入框（'' / 'username' / 'password'）。
+// 为什么单独存一个状态、不直接用 CSS 的 :focus-within：
+// 「有内容时标签一直停在上面」和「清空并离开才落回」需要同时看焦点和内容，
+// 交给一个显式的 class 控制，比叠一堆伪类更好读、也方便以后加校验态。
+const focusedField = ref("");
+const isFieldFloat = (key) => focusedField.value === key || !!form[key];
+
+// 退出登录也不会清这个 key：记住用户名本来就该跨会话保留，这正是「记住我」的语义。
+// 只存用户名，密码绝不落盘。
+const REMEMBER_KEY = "cyxy_login_remember_username";
+
+onMounted(() => {
+  const saved = getLocalStorage(REMEMBER_KEY);
+  if (saved) {
+    form.username = saved;
+    remember.value = true;
+  }
 });
 
+// 不做自动聚焦：由用户自己点进输入框，浮动标签「缩小上移 + 边框亮起」
+// 的动效才会被他亲手触发、看得见。打开就聚焦会让标签一上来就浮在上方，
+// 这段动效等于没有；因此这里只切状态，不再挂定时器、也不再拿 input 的 ref。
+const openLogin = () => {
+  showLogin.value = true;
+};
+
+const closeLogin = () => {
+  showLogin.value = false;
+  showPassword.value = false;
+  // 元素被隐藏不一定会派发 blur，手动清掉焦点标记，
+  // 免得下次打开时标签还停在上方、边框还亮着。
+  focusedField.value = "";
+  // 不重置 form.username：关掉再打开要接着上一次的输入
+};
+
+const handleForgot = () => {
+  ElMessage.info("忘记密码请联系系统管理员重置");
+};
+
+/* ---------- 登录主流程（与原实现保持一致，未改动顺序） ---------- */
 const handleLogin = async () => {
   // 前端先做一次空值校验，减少无意义的请求
   if (!form.username.trim()) {
@@ -141,24 +280,26 @@ const handleLogin = async () => {
     // 紧接着拿菜单树这一步就已经需要带 token 了。
     cookies.set("Authorization", res.token);
 
-    // 菜单改由后端按角色下发。返回的已经是带 children 的树，
+    // 菜单由后端按角色下发，返回的就是带 children 的树，
     // 直接存即可，不要再套 arr2tree（会重复挂 children 把层级弄乱）。
-    // 顺带治好了老毛病：改菜单不用再退出重登录。
     const menu = await getMenus();
 
-    // store 里的 key 仍叫 userInfo，保持 persist / localStorage 结构不变；
-    // 只是值从旧的 UserInfoVO 换成了带角色信息的 CurrentUserVO。
     userStore.$patch((state) => {
       state.userInfo = res.user;
       state.menu = menu;
     });
-    // 同步写入 localStorage，确保路由守卫跳转时已能读到登录信息
+    // 同步写 localStorage，确保路由守卫跳转时已能读到登录信息
     setLocalStorage("user", { userInfo: res.user, menu });
+
+    // 登录成功才处理「记住我」：勾选只存用户名，取消就把旧记录删掉。
+    // 放在成功分支里，避免输错密码也把账号名留在本机。
+    if (remember.value) setLocalStorage(REMEMBER_KEY, form.username.trim());
+    else removeLocalStorage(REMEMBER_KEY);
 
     ElMessage.success("登录成功");
     router.replace({ path: "/" });
   } catch (e) {
-    // 失败提示已由 request 响应拦截器统一弹出，这里无需重复处理。
+    // 失败提示已由 request 响应拦截器统一弹出。
     // 但如果菜单树没拿到，cookie 已经写进去了，得撤掉，
     // 否则会留下「有 token 却没有菜单」的半登录状态。
     cookies.remove("Authorization");
@@ -171,267 +312,549 @@ const handleLogin = async () => {
 </script>
 
 <style lang="scss" scoped>
-.login-page {
+/* ============================================================
+   统一配色：两态、背景、面板、按钮全部只引用下面这组变量。
+   想整体换色只改这里，不会出现「首屏一个色、弹框另一个色」。
+   暗色模式由 html.dark 覆盖同一组变量，结构完全不用动。
+   ============================================================ */
+.login-shell {
+  --login-bg: #f7f9fd;
+  --login-grid: rgba(102, 126, 234, 0.055);
+  --login-arc: rgba(102, 126, 234, 0.1);
+  --login-band: rgba(102, 126, 234, 0.055);
+  --login-ink: #1b2030;
+  --login-ink-2: #5b6478;
+  --login-ink-3: #98a1b3;
+  --login-surface: #ffffff;
+  --login-field: #f6f8fc;
+  --login-field-border: #e5e9f2;
+  --login-accent: #667eea;
+  --login-accent-dark: #4f63d2;
+  --login-accent-soft: #eef1fe;
+  --login-shadow: 0 24px 64px rgba(31, 45, 86, 0.13);
+
+  // 动效时长集中在这里：品牌平移、遮罩、面板共用同一组节奏。
+  // 以后觉得「还是太快」，只调 --login-move / --login-panel-in 两个值即可。
+  // 入场用缓出（落位减速），离场用缓入且明显更短，界面才「进得从容、退得利落」。
+  --login-move: 0.92s;
+  --login-panel-in: 0.62s;
+  --login-panel-out: 0.28s;
+  --login-panel-delay: 0.18s;
+  --login-fade: 0.5s;
+  --login-ease-out: cubic-bezier(0.22, 0.8, 0.25, 1);
+  --login-ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  // 换背景图的口子：默认 none（只用网格 + 圆弧），
+  // 以后想换成实拍图，把这里改成 url(...) 并按需调 background-size 即可。
+  --login-bg-image: none;
+
   position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #f5f7fa 0%, #e4ecf7 50%, #d9e4f5 100%);
+  width: 100%;
+  min-height: 100vh;
   overflow: hidden;
+  background: var(--login-bg);
+  color: var(--login-ink);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-// 背景装饰
-.bg-decoration {
+/* ---------- 背景 ---------- */
+.login-bg {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  z-index: 0;
   pointer-events: none;
+  // 细网格是「数据 / 工程」感，刻意避开参考图的圆点虚化光斑；
+  // 第一层留作以后换背景图，后面两层画 48px 网格。
+  background-image: var(--login-bg-image),
+    linear-gradient(var(--login-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--login-grid) 1px, transparent 1px);
+  background-size: cover, 48px 48px, 48px 48px;
 
-  .circle {
+  .bg-arcs {
     position: absolute;
-    border-radius: 50%;
-    opacity: 0.4;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+
+    // 只描边不填充：超大半径的圆在屏幕里只露出几段弧线，
+    // 比「飘动的球」安静得多，也不会抢表单的注意力。
+    circle {
+      fill: none;
+      stroke: var(--login-arc);
+      stroke-width: 1;
+    }
   }
 
-  .circle-1 {
-    width: 600px;
-    height: 600px;
-    background: linear-gradient(135deg, #667eea, #764ba2);
-    top: -200px;
-    right: -100px;
-    animation: float 20s ease-in-out infinite;
-  }
-
-  .circle-2 {
-    width: 400px;
-    height: 400px;
-    background: linear-gradient(135deg, #f093fb, #f5576c);
-    bottom: -100px;
-    left: -100px;
-    animation: float 15s ease-in-out infinite reverse;
-  }
-
-  .circle-3 {
-    width: 300px;
-    height: 300px;
-    background: linear-gradient(135deg, #4facfe, #00f2fe);
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    animation: pulse 10s ease-in-out infinite;
+  .bg-band {
+    position: absolute;
+    right: -12%;
+    bottom: -55%;
+    width: 62%;
+    height: 110%;
+    background: var(--login-band);
+    transform: rotate(-18deg);
+    border-radius: 40% 0 0 0;
   }
 }
 
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
+.login-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  // 原来是「0.72 不透明底色 + blur(8px)」，等于把细网格和大圆弧几乎全盖掉，
+  // 登录态看起来就是一整片纯白，和首屏的质感完全断开、视觉很平。
+  // 现在只留极淡的一层且不加模糊：背景纹理始终清晰可见，
+  // 白卡靠自身的 1px 边框 + box-shadow 浮起来，不需要靠遮罩抹平背景。
+  background: var(--login-bg);
+  opacity: 0;
+  transition: opacity var(--login-move) ease;
+}
+.is-login .login-scrim {
+  // 0.12 只让背景稍微「退后」一点点，网格和圆弧仍完整可见；
+  // 底色沿用 --login-bg，暗色模式自动跟随，不会露出色差
+  opacity: 0.12;
+}
+
+/* ---------- 品牌组：两态之间平移 ---------- */
+.brand-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+// 两层都以屏幕中心为锚点绝对定位，只用 transform 改位置。
+// 为什么不用 flex-direction 切换：布局方向不可动画，硬切会「跳」；
+// 用 transform 才能做出连续的向上平移，且走 GPU 不触发重排。
+.brand-lockup,
+.brand-copy {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+// 「宸曜星屿」和标志同一行、视觉等大：标志去掉原来的 64px 深色方块底，
+// 直接用一个 38px 主题色图标，和 34px 的系统名并排成一组完整字标；
+// 两者同高、同一基线，才不会有「图标很大、名字很小」的失衡感。
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  white-space: nowrap;
+  transform: translate(-50%, -150px);
+  // 登录态只改 Y（和轻微 scale），X 始终 -50% 居中，不再左右横移
+  transition: transform var(--login-move) var(--login-ease-out);
+
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+
+    svg {
+      width: 38px;
+      height: 38px;
+      fill: var(--login-accent);
+    }
+    .mark-base {
+      fill: none;
+      stroke: var(--login-accent);
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      opacity: 0.55;
+    }
   }
-  50% {
-    transform: translateY(-30px) rotate(5deg);
+
+  .brand-name {
+    font-size: 34px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: var(--login-ink);
   }
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-    opacity: 0.4;
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.1);
-    opacity: 0.5;
-  }
-}
-
-// 登录卡片
-.login-card {
-  position: relative;
-  width: 420px;
-  padding: 48px 40px;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 24px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.1);
-  animation: slideUp 0.6s ease-out;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-// 头部
-.login-header {
+// 问候语降级成次要说明：品牌名放大到 34px 之后，
+// 这里保持 22px 才不会两行大字上下打架。
+// 登录态它只淡出、不做任何位移 —— 用户明确不要「欢迎回来」再有上浮动画。
+.brand-copy {
+  width: 320px;
   text-align: center;
-  margin-bottom: 36px;
+  transform: translate(-50%, -78px);
+  transition: opacity var(--login-fade) ease;
 
-  .title {
-    font-size: 28px;
-    font-weight: 700;
-    color: #1a1a2e;
-    margin: 0 0 8px;
+  .brand-title {
+    font-size: 22px;
+    font-weight: 500;
     letter-spacing: 2px;
+    margin: 0 0 10px;
+    color: var(--login-ink-2);
+    white-space: nowrap;
   }
-
-  .subtitle {
-    font-size: 14px;
-    color: #6b7280;
+  .brand-subtitle {
+    font-size: 13px;
+    color: var(--login-ink-3);
     margin: 0;
   }
 }
 
-// 表单
-.login-form {
-  .form-item {
-    margin-bottom: 20px;
+// 登录态：品牌行整体上移（保留用户上一轮要的「向上平移」，但现在本来就是横排，
+// 所以只改 Y，不再做竖排→横排的重排）；问候语原地淡出。
+// Y 取 -310 是算过间距的：面板高约 460px、居中后顶边约 -230px，
+// 品牌行缩放后底边约 -274px，中间留 44px 呼吸空间，不会贴到表单卡上。
+.is-login .brand-lockup {
+  transform: translate(-50%, -310px) scale(0.82);
+}
+.is-login .brand-copy {
+  opacity: 0;
+}
+
+/* ---------- 首屏动作 ---------- */
+.welcome-action {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  // 首屏按钮退场比品牌平移短，点「登录」后它先让位，视觉重心才会跟着上移
+  transition: opacity var(--login-panel-out) ease,
+    transform var(--login-fade) var(--login-ease-in);
+}
+.is-login .welcome-action {
+  opacity: 0;
+  transform: translate(-50%, 0);
+  pointer-events: none;
+}
+
+/* ---------- 主按钮：两态共用同一个强调色 ---------- */
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--login-accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--login-accent-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(102, 126, 234, 0.28);
+  }
+  &:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.75;
+  }
+  .btn-icon {
+    font-size: 17px;
+  }
+  .btn-arrow {
+    font-size: 16px;
+  }
+}
+.welcome-btn {
+  width: 232px;
+}
+
+/* ---------- 登录面板 ---------- */
+/* 间距统一按 8pt 递增（24 / 32 / 40）：原来 18~26px 的堆叠偏密，
+   卡片看着像一串挤在一起的控件。加高输入框、拉开每组间距之后，
+   标题 / 表单 / 辅助行 / 按钮 / 页脚才形成清晰的呼吸节奏。 */
+.login-panel {
+  position: relative;
+  z-index: 3;
+  width: 420px;
+  padding: 40px 40px 32px;
+  background: var(--login-surface);
+  border: 1px solid var(--login-field-border);
+  border-radius: 20px;
+  box-shadow: var(--login-shadow);
+}
+
+.panel-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  // 36px 点击区比原来的 30px 更好点，也更接近常见的最小可点尺寸
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--login-ink-3);
+  font-size: 17px;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+
+  &:hover {
+    background: var(--login-field);
+    color: var(--login-ink);
+  }
+}
+
+.panel-head {
+  // 删掉「请输入账号和密码」后，标题与表单之间就靠这段留白建立层次
+  margin-bottom: 32px;
+
+  .panel-eyebrow {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--login-accent);
+    margin-bottom: 12px;
+  }
+  h2 {
+    font-size: 26px;
+    font-weight: 600;
+    margin: 0;
+    color: var(--login-ink);
+  }
+}
+
+.panel-form {
+  .field {
+    // 输入框高度抽成变量：浮动标签的初始位置和上移距离都按它算，
+    // 矮屏只改这一个值就能整体收紧，不用再单独换算标签坐标。
+    --login-field-h: 54px;
+    display: block;
+    margin-bottom: 26px;
   }
 
-  .input-wrapper {
+  // 输入框用 span 包着而不是 el-input，是为了完全统一到 --login-* 配色，
+  // 不被 Element Plus 的默认浅色边框在暗色下带偏。
+  .field-input {
     position: relative;
     display: flex;
     align-items: center;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
+    height: var(--login-field-h);
+    padding: 0 16px;
+    // 输入框底色与面板底色统一成同一个变量：标签浮到边框线上时，
+    // 它垫的那块底色才能和框内框外完全接上，不会露出一圈色差白斑。
+    // 输入框改由 1px 描边区分（标准 outlined 样式），也更衬浮动标签的「缺口」。
+    background: var(--login-surface);
+    border: 1px solid var(--login-field-border);
     border-radius: 12px;
-    transition: all 0.3s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+
+    // 「边框从中间向两边亮起」：额外画一层主题色边框，
+    // 用 clip-path 从左右各裁掉 50% 起步，聚焦时裁到 0。
+    // 为什么不用 scaleX：缩放会连圆角一起压扁，展开过程四个角是变形的；
+    // clip-path 只是「揭示」，边框形状自始至终完整。
+    // z-index 必须显式压在标签之下：这层 2px 亮边原先按 DOM 顺序画在
+    // 标签之上，正是「上浮时边框线穿过标签文字」的根因。
+    &::after {
+      content: "";
+      position: absolute;
+      z-index: 1;
+      inset: -1px;
+      border: 2px solid var(--login-accent);
+      border-radius: 12px;
+      pointer-events: none;
+      opacity: 0;
+      clip-path: inset(0 50% 0 50%);
+      transition: clip-path 0.28s ease-out, opacity 0.18s ease-out;
+    }
+
+    .field-icon {
+      font-size: 16px;
+      color: var(--login-ink-3);
+      margin-right: 9px;
+      flex: none;
+    }
+
+    input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 15px;
+      color: var(--login-ink);
+
+      // 浏览器自动填充会自带黄底，统一回输入框底色，别在框里露一块
+      &:-webkit-autofill {
+        -webkit-text-fill-color: var(--login-ink);
+        box-shadow: 0 0 0 100px var(--login-surface) inset;
+      }
+    }
+  }
+
+  /* 浮动标签：常驻可见的真实 <label>，不用 placeholder。
+     没输入时居中在框里；聚焦或有内容时缩到 0.8 倍、上移到边框线上。
+     位移 = 半个输入框高度，正好让标签中心压在边框上。 */
+  .field-label {
+    position: absolute;
+    // 关键：标签要画在亮起的那层 ::after 边框「之上」，
+    // 它垫的底色才能把边框线咬出一个缺口、文字也不会被线穿过。
+    // z-index: 2 > ::after 的 1，层级写死，不依赖 DOM 先后顺序。
+    z-index: 2;
+    // 16(左内边距) + 16(图标) + 9(图标间距) = 41px 是输入文字的起点；
+    // 标签 left 35 + padding 6，文字正好和输入文字对齐。
+    left: 35px;
+    top: calc((var(--login-field-h) - 20px) / 2);
+    padding: 0 6px;
+    line-height: 20px;
+    font-size: 15px;
+    color: var(--login-ink-3);
+    background: transparent;
+    border-radius: 4px;
+    transform-origin: left center;
+    cursor: text;
+    // 用户指定的 200ms / ease-out：缩小、上移、变色同步完成
+    transition: transform 0.2s ease-out, color 0.2s ease-out,
+      background-color 0.2s ease-out;
+  }
+
+  .field.is-float .field-label {
+    transform: translateY(calc(var(--login-field-h) / -2)) scale(0.8);
+    color: var(--login-accent);
+    // 垫一块与输入框 / 面板完全相同的底色：底色一致 + 层级在上，
+    // 才能把边框线「咬」出干净的缺口，文字清晰且不留色差斑。
+    background: var(--login-surface);
+  }
+
+  // 浏览器「记住密码」自动填充时 v-model 不一定立刻同步，兜底让标签照样浮起，
+  // 避免提示文字和已填内容叠在一起。
+  // 单独写一条规则、不合并进上面的选择器列表：CSS 只要列表里有一个
+  // 浏览器不认识的伪类，整条规则都会被丢弃，主效果会跟着一起失效。
+  .field:has(input:-webkit-autofill) .field-label {
+    transform: translateY(calc(var(--login-field-h) / -2)) scale(0.8);
+    color: var(--login-accent);
+    background: var(--login-surface);
+  }
+
+  .field.is-focused .field-input::after {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+
+  .eye-btn {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--login-ink-3);
+    font-size: 16px;
+    cursor: pointer;
+    flex: none;
 
     &:hover {
-      border-color: #d1d5db;
-    }
-
-    &.focused {
-      border-color: #667eea;
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
-    }
-
-    &.filled .input-icon {
-      color: #667eea;
+      color: var(--login-accent);
     }
   }
 
-  .input-icon {
-    width: 20px;
-    height: 20px;
-    margin-left: 16px;
-    color: #9ca3af;
-    transition: color 0.3s ease;
-  }
-
-  .input-field {
-    flex: 1;
-    padding: 16px;
-    background: transparent;
-    border: none;
-    outline: none;
-    font-size: 15px;
-    color: #1f2937;
-
-    &::placeholder {
-      color: #9ca3af;
-    }
-  }
-
-  .form-options {
+  .form-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 24px;
+    margin: 8px 0 26px;
 
     :deep(.el-checkbox) {
-      --el-checkbox-text-color: #6b7280;
-      --el-checkbox-input-border: 1px solid #d1d5db;
+      --el-checkbox-text-color: var(--login-ink-2);
+      --el-checkbox-checked-text-color: var(--login-ink);
+      height: auto;
+      margin-right: 0;
+    }
+    :deep(.el-checkbox__label) {
+      font-size: 13px;
     }
 
     .forgot-link {
       font-size: 13px;
-      color: #6b7280;
+      color: var(--login-ink-2);
       text-decoration: none;
-      transition: color 0.3s ease;
 
       &:hover {
-        color: #667eea;
+        color: var(--login-accent);
       }
     }
   }
-}
 
-// 登录按钮
-.login-btn {
-  width: 100%;
-  padding: 16px;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  border: none;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: 4px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.3),
-      transparent
-    );
-    transition: left 0.5s ease;
-  }
-
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
-
-    &::before {
-      left: 100%;
-    }
-  }
-
-  &:active {
-    transform: translateY(0);
-  }
-
-  &.loading {
-    pointer-events: none;
-    opacity: 0.8;
+  .submit-btn {
+    height: 52px;
   }
 
   .loading-text {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: 8px;
+    letter-spacing: 1px;
   }
-
   .loading-spinner {
-    width: 18px;
-    height: 18px;
-    border: 2px solid rgba(255, 255, 255, 0.3);
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
     border-top-color: #fff;
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
   }
+}
+
+.panel-foot {
+  margin-top: 26px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--login-ink-3);
+}
+
+.copyright {
+  position: absolute;
+  z-index: 2;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: var(--login-ink-3);
+}
+
+/* ---------- 面板进出场 ---------- */
+// 打开：0.62s 缓出 + 0.18s 延迟，让品牌先开始上移、面板随后浮出，
+// 两步读起来像一个连贯动作，而不是一起「闪」出来。
+.panel-enter-active {
+  transition: opacity var(--login-panel-in) ease-out,
+    transform var(--login-panel-in) var(--login-ease-out);
+  transition-delay: var(--login-panel-delay);
+}
+// 关闭：约入场的一半时长，点 × 要立刻收走，不能慢吞吞拖着
+.panel-leave-active {
+  transition: opacity var(--login-panel-out) ease-in,
+    transform var(--login-panel-out) var(--login-ease-in);
+}
+.panel-enter-from,
+.panel-leave-to {
+  opacity: 0;
+  // 时长拉长后行程也跟着放大一点，否则 0.62s 只挪 18px 会显得「慢而黏」
+  transform: translateY(26px) scale(0.96);
 }
 
 @keyframes spin {
@@ -440,52 +863,112 @@ const handleLogin = async () => {
   }
 }
 
-// 底部
-.login-footer {
-  margin-top: 32px;
+/* ---------- 暗色：只换同一组变量，版式一行不动 ---------- */
+:global(html.dark) .login-shell {
+  --login-bg: #141a28;
+  --login-grid: rgba(133, 167, 255, 0.06);
+  --login-arc: rgba(133, 167, 255, 0.14);
+  --login-band: rgba(133, 167, 255, 0.06);
+  --login-ink: #eef2fb;
+  --login-ink-2: #a8b2c8;
+  --login-ink-3: #8a95ad;
+  --login-surface: #1d2536;
+  --login-field: #232c40;
+  --login-field-border: #303b52;
+  --login-accent: #8093f5;
+  --login-accent-dark: #667eea;
+  --login-accent-soft: rgba(128, 147, 245, 0.18);
+  --login-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+}
+// 标志现在是纯主题色图标（不再是深色方块），暗色下 --login-accent
+// 会自动换成浅蓝紫，无需为它单独写一套反色覆盖。
 
-  .divider {
-    display: flex;
-    align-items: center;
-    margin-bottom: 16px;
-
-    &::before,
-    &::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: #e5e7eb;
-    }
-
-    span {
-      padding: 0 16px;
-      font-size: 12px;
-      color: #9ca3af;
-    }
+/* ---------- 窄屏 / 矮屏收敛 ---------- */
+@media (max-width: 640px) {
+  .login-panel {
+    width: calc(100vw - 40px);
+    padding: 32px 24px 24px;
   }
+  .brand-copy {
+    width: 260px;
+  }
+  // 窄屏把整行品牌收一号，避免 4 个大字 + 图标挤出屏幕；
+  // X 始终 -50% 居中，只动字号和图标尺寸，Y 保持桌面一致
+  .brand-lockup {
+    gap: 10px;
 
-  .tip {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    margin: 0;
-    font-size: 13px;
-    color: #6b7280;
-
-    .tip-icon {
-      color: #667eea;
+    .brand-mark,
+    .brand-mark svg {
+      width: 30px;
+      height: 30px;
+    }
+    .brand-name {
+      font-size: 27px;
+      letter-spacing: 2px;
     }
   }
 }
 
-// 版权信息
-.copyright {
-  position: absolute;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 12px;
-  color: #9ca3af;
+@media (max-height: 720px) {
+  // 首屏整体上收，给按钮和底部版本号留出位置
+  .brand-lockup {
+    transform: translate(-50%, -128px);
+  }
+  .brand-copy {
+    transform: translate(-50%, -64px);
+  }
+  .welcome-action {
+    transform: translate(-50%, 18px);
+  }
+  // 矮屏空间紧：品牌行少上移一些（-252），同时把面板压薄、下移一点，
+  // 两者就不会打架。面板压缩后顶边约 -164，品牌底边约 -218，间隔约 54px。
+  // 只覆盖 transform，不动 opacity —— 问候语仍按 .is-login 规则原地淡出。
+  .is-login .brand-lockup {
+    transform: translate(-50%, -252px) scale(0.76);
+  }
+  .login-panel {
+    margin-top: 36px;
+    padding: 26px 28px 20px;
+  }
+  .panel-head {
+    margin-bottom: 20px;
+  }
+  // 这里改 --login-field-h 一处，标签的初始位置和上移距离会跟着一起变，
+  // 不用再为矮屏单独算一套标签坐标
+  .panel-form .field {
+    --login-field-h: 48px;
+    margin-bottom: 16px;
+  }
+  .panel-form .form-row {
+    margin: 6px 0 18px;
+  }
+  .panel-form .submit-btn {
+    height: 46px;
+  }
+  .panel-foot {
+    margin-top: 16px;
+  }
+}
+
+/* ---------- 减少动态效果 ---------- */
+// 系统开了「减少动态效果」就把两态位移、标签上移、边框展开全收掉。
+// 状态照常切换（标签还是在上方、边框还是亮的），只是不再有位移过程：
+// 既不打断操作，也照顾对动效敏感的用户。
+@media (prefers-reduced-motion: reduce) {
+  .login-shell {
+    --login-move: 0.01ms;
+    --login-panel-in: 0.01ms;
+    --login-panel-out: 0.01ms;
+    --login-panel-delay: 0ms;
+    --login-fade: 0.01ms;
+  }
+  .login-shell *,
+  .login-shell *::after,
+  .login-shell *::before {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 </style>
