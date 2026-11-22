@@ -5,8 +5,8 @@
       <el-sub-menu :key="menuItem[menuKey.id]" :index="menuItem[menuKey.id]">
         <template #title>
           <i
-            :class="['iconfont text-base mr-2 menuItem-ew-icon', menuItem[menuKey.icon]]"
-            v-if="menuItem[menuKey.icon]"
+            :class="['iconfont text-base mr-2 menuItem-ew-icon', resolveMenuIcon(menuItem)]"
+            v-if="resolveMenuIcon(menuItem)"
           ></i>
           <span>{{ menuItem[menuKey.title] }}</span>
         </template>
@@ -16,8 +16,8 @@
 
     <el-menu-item v-else-if="menuItem[menuKey.url]" :index="menuItem[menuKey.url]" :key="menuItem[menuKey.id]">
       <i
-        :class="['iconfont text-base mr-2 menuItem-ew-icon', menuItem[menuKey.icon]]"
-        v-if="menuItem[menuKey.icon]"
+        :class="['iconfont text-base mr-2 menuItem-ew-icon', resolveMenuIcon(menuItem)]"
+        v-if="resolveMenuIcon(menuItem)"
       ></i>
       <template #title>
         <span>{{ menuItem[menuKey.title] }}</span>
@@ -27,7 +27,7 @@
 </template>
 
 <script setup>
-import { menuKey } from "@/router/menuConfig.js";
+import { menuKey, resolveMenuIcon } from "@/router/menuConfig.js";
 
 const props = defineProps({
   menu: {

@@ -8,10 +8,10 @@ import LayoutClassic from "./types/LayoutClassic.vue";
 import LayoutSideMenu from "./types/LayoutSideMenu.vue";
 import LayoutHeadMenu from "./types/LayoutHeadMenu.vue";
 import LayoutMix from "./types/LayoutMix.vue";
-import { onMounted, watch } from "vue";
+import { watch } from "vue";
 import { useLayout } from "@/hooks/useLayout.js";
 
-const { layoutStore, layoutType, setElementUIThemeColor } = useLayout();
+const { layoutStore, layoutType } = useLayout();
 
 /**
  * 布局类型
@@ -30,10 +30,6 @@ watch(layoutType, val => {
   layoutStore.$patch(state => {
     state.menuFold = false;
   });
-});
-
-onMounted(() => {
-  setElementUIThemeColor();
 });
 </script>
 

@@ -7,8 +7,8 @@
         <el-menu :default-active="headerMenuActiveIdx" class="header-menu" mode="horizontal" @select="handleHeaderMenu">
           <el-menu-item v-for="(menuItem, index) in headerMenu" :index="index" :key="index">
             <i
-              :class="['iconfont text-base mr-2 menuItem-ew-icon', menuItem[menuKey.icon]]"
-              v-if="menuItem[menuKey.icon]"
+              :class="['iconfont text-base mr-2 menuItem-ew-icon', resolveMenuIcon(menuItem)]"
+              v-if="resolveMenuIcon(menuItem)"
             ></i>
             <template #title>
               <span>{{ menuItem[menuKey.title] }}</span>
@@ -49,6 +49,7 @@ import RouterHistoryTabs from "@/layout/components/RouterHistoryTabs.vue";
 import HeaderRightTools from "@/layout/components/HeaderRightTools.vue";
 import Breadcrumb from "@/layout/components/Breadcrumb.vue";
 import { useLayout } from "@/hooks/useLayout.js";
+import { resolveMenuIcon } from "@/router/menuConfig.js";
 import { ref, onMounted } from "vue";
 import { arr2tree } from "@/utils/index.js";
 import { useRoute } from "vue-router";

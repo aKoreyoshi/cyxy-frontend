@@ -13,11 +13,20 @@ import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 
 // 样式
 import "./styles/element-theme.scss"; // Element Plus 主题定制
+// 荧光青柠点睛工具类：只提供 .neon-text / .neon-block / .neon-btn 三个按需类，
+// 不定义全局主色、不覆盖任何 Element 组件。哪里要点一抹绿，就在哪里加 class。
+import "./styles/accent-theme.scss";
 import "./styles/dark.scss"; // 暗黑模式样式
 import "./styles/iconfont/iconfont.css"; // Iconfont 图标（直接替换文件夹内容即可更新）
 import "./styles/tailwind.css"; // Tailwind CSS
 import "./styles/tailwind-reset.scss"; // Tailwind 重置（防止覆盖 Element Plus 样式）
 import "./styles/common.scss"; // 全局公共样式
+// 卡片外壳：定义两张卡共用的圆角/间距/背景 token，并把右侧内容区收成第二张卡。
+// 放在侧栏皮肤之前，因为侧栏的圆角要读这里定义的 --cy-card-radius。
+import "./styles/card-shell.scss";
+// 侧栏皮肤：放在最后引入。它要覆盖 element-theme.scss / dark.scss 里对
+// Element 菜单的全局规则，顺序靠后才能少写 !important（原因见文件头注释）。
+import "./styles/sidebar-card.scss";
 
 // 项目模块
 import globalComponents from "@/components/index.js"; // 全局组件

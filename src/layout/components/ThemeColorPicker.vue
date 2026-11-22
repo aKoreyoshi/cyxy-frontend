@@ -1,56 +1,17 @@
-<template>
-  <!-- 主题颜色选择器 -->
-  <div class="flex items-center">
-    <template v-for="(item, index) in predefineColors" :key="index">
-      <el-tooltip effect="dark" :content="item.name" placement="top" :show-after="250">
-        <div
-          class="flex items-center justify-center mr-3 first:ml-3 w-[30px] h-[20px] rounded cursor-pointer"
-          :style="{ backgroundColor: item.color }"
-          @click="changeThemeColor(item.color)"
-        >
-          <el-icon color="#ffffff" v-show="colorPrimaryBg == item.color"><Select /></el-icon>
-        </div>
-      </el-tooltip>
-    </template>
+<!--
+  主题色选择器 · 已停用（2026-11-22 架构重构）
+  ---------------------------------------------------------------------------
+  主题现在只有亮/暗两套，全局主色固定为 Element 原生蓝 #409eff，荧光绿改为
+  accent-theme.scss 里按需引用的 .neon-* 类。因此不再需要运行时选色。
 
-    <el-tooltip effect="dark" :content="`自定义主题色`" placement="top" :show-after="250">
-      <div class="flex items-center h-full">
-        <el-color-picker popper-class="mt-3" v-model="colorPrimaryBg" @change="changeThemeColor" />
-      </div>
-    </el-tooltip>
-  </div>
+  本文件保留为空占位（Customize.vue 已移除引用），不删除源文件以兼容用户原有
+  资产约定；未来若恢复选色功能，需一并恢复 store 的 colorPrimary* 字段与
+  useLayout 的 calcThemeColor / setElementUIThemeColor。
+-->
+<template>
+  <!-- 已停用：不渲染任何内容 -->
 </template>
 
-<script setup>
-import { ref, watch } from "vue";
-import { useLayout } from "@/hooks/useLayout.js";
-import { debounce } from "lodash-es";
-
-const { layoutStore, colorPrimaryBg, setElementUIThemeColor, calcThemeColor, isDark } = useLayout();
-const predefineColors = ref([
-  { color: "#427bff", name: "科技蓝（默认）" },
-  { color: "#515a6e", name: "阴影灰" },
-  { color: "#925F69", name: "樱花红" },
-]);
-
-// 修改主题色
-const changeThemeColor = color => {
-  if (!color) {
-    layoutStore.resetColors();
-    setElementUIThemeColor();
-    return;
-  }
-  calcThemeColor(color);
-  setElementUIThemeColor();
-};
-
-// 监测亮/暗模式切换，自动计算主色值及配套颜色
-watch(
-  isDark,
-  debounce(() => {
-    changeThemeColor(colorPrimaryBg.value);
-  }, 200)
-);
-</script>
+<script setup></script>
 
 <style lang="scss" scoped></style>

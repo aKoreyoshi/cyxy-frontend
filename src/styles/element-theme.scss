@@ -4,13 +4,19 @@
   --el-menu-bg-color: #4a5568;
   --el-menu-border-color: transparent;
 
-  --el-color-primary: #667eea;
-  --el-color-primary-dark-2: #3966d0;
-  --el-color-primary-light-3: #6895ff;
-  --el-color-primary-light-4: #8eb0ff;
-  --el-color-primary-light-5: #a1bdff;
-  --el-color-primary-light-7: #c6d7ff;
-  --el-color-primary-light-9: #ecf2ff;
+  /* 全局主色 = Element 原生蓝 #409eff（2026-11-22 架构重构）。
+     荧光绿已从全局主色剥离，改成 accent-theme.scss 里的按需类（.neon-*）。
+     这 9 档是 Element 官方默认蓝的色阶，显式写在这里保证首屏/纯 CSS 场景
+     与主色一致；运行时不再有 JS 改写这些变量（主题色选择器已移除）。
+     注意：--el-color-primary 只负责「交互反馈」（选中态、实心按钮、焦点），
+     正文颜色走 --el-text-color-*，由 Element dark mode 随亮暗主题翻转。 */
+  --el-color-primary: #409eff;
+  --el-color-primary-dark-2: #337ecc;
+  --el-color-primary-light-3: #79bbff;
+  --el-color-primary-light-4: #a0cfff;
+  --el-color-primary-light-5: #a0cfff;
+  --el-color-primary-light-7: #c6e2ff;
+  --el-color-primary-light-9: #ecf5ff;
 }
 
 html {
@@ -21,6 +27,9 @@ html {
 
 html:not(.dark) {
   --el-menu-text-color: #ddd;
+  /* 菜单 hover 底是主色（现为原生蓝 #409eff）：恢复白字（4.5:1 可读）。
+     之前为荧光绿底改的深墨字已随主色回归一起撤销。
+     三卡布局的侧栏另有自己的 token 覆盖，这里主要保护另外三种布局。 */
   --el-menu-hover-text-color: #fff;
   --el-menu-active-color: #fff;
   --el-menu-hover-bg-color: var(--el-color-primary);
@@ -40,6 +49,8 @@ html:not(.dark) {
   background-color: var(--el-menu-bg-color);
 }
 
+/* 文字按钮 hover：基础模板自带规则，主色回归原生蓝后 light-4 是浅蓝
+   (#a0cfff)，在白底/深底都可读，保持原生即可，不需要任何覆盖。 */
 .el-button.is-link:focus,
 .el-button.is-link:hover {
   color: var(--el-color-primary-light-4);

@@ -27,9 +27,12 @@
 
 <script setup>
 import { ref } from "vue";
+import { storeToRefs } from "pinia";
 import { ElMessage } from "element-plus";
 import { useCommon } from "@/hooks/useCommon.js";
 import { createProduct } from "@/api/product.js";
+// 录入草稿：切菜单 / 刷新都保留，详见 stores/productDraft.js 顶部说明
+import { useProductDraftStore } from "@/stores/productDraft.js";
 import ProductFormFields from "../components/product-form-fields.vue";
 import { PRODUCT_FORM_RULES } from "../rules.js";
 
@@ -81,7 +84,33 @@ const createDefaultForm = () => ({
   remark: "",
 });
 
-const form = ref(createDefaultForm());
+/* ------------------------------------------------------------------ */
+/* 表单改为「草稿箱」：切菜单 / 刷新都不丢                              */
+/* ------------------------------------------------------------------
+   原来这里是一行 `const form = ref(createDefaultForm())`。但 main.vue 的
+   <router-view> 没有 keep-alive，切到别的菜单会直接销毁本组件；按 F5 则会
+   重建整个 Vue 应用 —— 两种情况这个局部 ref 都会没，回来又是空白表单。
+
+   现在把 form 放进 Pinia（生命周期跟着整个应用），并给 store 配 persist
+   落 localStorage。于是：
+     · 切到别的菜单再回来 → store 还在，数据原样恢复；
+     · 刷新浏览器 → persist 在 useStore() 那一刻就同步灌回了草稿；
+     · 只有「手动点重置 / 提交成功 / 下次登录」才会清空（见下方与
+       utils/common.js、views/login.vue 的清理）。
+
+   ⚠️ 用「默认表单打底 + 草稿值覆盖」而不是拿草稿整个替换：以后
+      createDefaultForm() 加了新字段，旧草稿里缺的也能补上默认值，
+      模板不会读到 undefined、提交也不会少字段。默认表单仍只在本文件
+      定义一处，store 里不重复写。
+   ⚠️ 只影响「新增录入」这一页：详情页编辑态的 form 来自后端
+      getProductDetail()，不 import 这个 store，不会被草稿污染。        */
+const draft = useProductDraftStore();
+draft.initForm({ ...createDefaultForm(), ...(draft.form || {}) });
+
+// storeToRefs 拿到的 ref 与原来的局部 ref 用法完全一样（都是 .value 可读写），
+// 所以模板里的 v-model="form"、下面的 form.value.xxx、{ ...form.value }
+// 一行都不用改；任何写入都会自动同步回 store 并触发 persist 落盘。
+const { form } = storeToRefs(draft);
 
 // 校验规则与详情页编辑态共用同一份，加字段只改 rules.js 一处
 const rules = PRODUCT_FORM_RULES;
@@ -111,7 +140,11 @@ const handleSubmit = () => {
   });
 };
 
-// 重置
+// 重置：用户手动清除的唯一入口，提交成功后也复用它。
+// form 现在是 storeToRefs 出来的 ref，赋值会同步写回 store 并触发 persist，
+// 所以「清空后切页 / 刷新」仍是空白，不会又冒出上一段草稿。
+// 注意不清 localStorage 的 key：留一份「默认空表单」是安全的，真正的
+// 跨会话清空由登录成功 / 退出登录负责，避免刷新一次就丢掉未填完的内容。
 const handleReset = () => {
   form.value = createDefaultForm();
   fieldsRef.value?.resetLocal();
@@ -127,9 +160,24 @@ const handleBack = () => {
 <style lang="scss" scoped>
 .product-form {
   .block-card {
-    /* 默认卡片边框太浅，加深后与内部表单形成层次 */
-    --el-card-border-color: var(--el-border-color-darker);
-    border-color: var(--el-border-color-darker);
+    /* 页面外壳（card-shell 的内容卡）已经是唯一可见的外框，这里再描一道
+       深色边就成了「卡套卡」。把 el-card 降级成纯布局容器：透明、无边框、
+       无阴影，标题与 6 张分节卡直接落在外壳上，视觉层次只留「外壳 + 分节」。
+       ⚠️ el-card 的 header/body 自带 20px padding，不去会与外层卡的
+       24px 内边距叠加，6 张分节卡被挤到中间一条窄带里。 */
+    --el-card-border-color: transparent;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+
+    :deep(.el-card__header) {
+      padding: 0 0 20px;
+      border-bottom: 0;
+    }
+
+    :deep(.el-card__body) {
+      padding: 0;
+    }
   }
 
   .card-header {
@@ -154,7 +202,9 @@ const handleBack = () => {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-top: 4px;
+    /* el-card body 的 padding 归零后，按钮与卡片之间要自己留一段：
+       用全站统一的 --cy-card-gap，和分节卡之间的间距同一套节奏。 */
+    margin-top: var(--cy-card-gap, 16px);
   }
 }
 </style>

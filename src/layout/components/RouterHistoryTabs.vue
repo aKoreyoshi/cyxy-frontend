@@ -1,6 +1,9 @@
 <template>
   <!-- 路由访问历史&标签右键菜单（注意事项：实际开发请依据定义的字段配置 /src/router/menuConfig.js 中的 key） -->
-  <div class="router-tabs flex flex-shrink-0 items-center px-3" ref="tabsWrapperRef">
+  <div
+    class="router-tabs flex flex-shrink-0 items-center px-3"
+    ref="tabsWrapperRef"
+  >
     <!-- 可见标签 -->
     <div
       class="router-tabs-item flex items-center flex-shrink-0 ml-3 first:ml-0 px-2 h-[30px] cursor-pointer text-[14px] rounded"
@@ -28,8 +31,15 @@
     </div>
 
     <!-- 更多下拉 -->
-    <el-dropdown v-if="hiddenTabs.length" trigger="click" @command="handleMoreCommand">
-      <div class="more-btn" :class="{ dark: isDark, 'has-active': hasActiveInHidden }">
+    <el-dropdown
+      v-if="hiddenTabs.length"
+      trigger="click"
+      @command="handleMoreCommand"
+    >
+      <div
+        class="more-btn"
+        :class="{ dark: isDark, 'has-active': hasActiveInHidden }"
+      >
         <span class="more-count">+{{ hiddenTabs.length }}</span>
         <el-icon><ArrowDown /></el-icon>
       </div>
@@ -65,7 +75,9 @@
     >
       <div
         class="rightClickMenu-item py-2 px-4 text-[14px] select-none"
-        :class="[item.disabled ? 'disabled cursor-not-allowed' : 'cursor-pointer']"
+        :class="[
+          item.disabled ? 'disabled cursor-not-allowed' : 'cursor-pointer',
+        ]"
         v-for="item in rightClickMenus"
         :key="item.value"
         @click="handleRouterHistoryMenu(item.value)"
@@ -99,15 +111,25 @@ const MORE_BTN_WIDTH = 70; // "更多"按钮预留宽度
 const TAB_AVG_WIDTH = 120; // 标签平均宽度
 
 // 计算可见/隐藏标签
-const visibleTabs = computed(() => routeHistory.value.slice(0, maxVisibleCount.value));
-const hiddenTabs = computed(() => routeHistory.value.slice(maxVisibleCount.value));
-const hasActiveInHidden = computed(() => hiddenTabs.value.some(item => isTabActive(item)));
+const visibleTabs = computed(() =>
+  routeHistory.value.slice(0, maxVisibleCount.value)
+);
+const hiddenTabs = computed(() =>
+  routeHistory.value.slice(maxVisibleCount.value)
+);
+const hasActiveInHidden = computed(() =>
+  hiddenTabs.value.some((item) => isTabActive(item))
+);
 
 // 获取原始索引
-const getOriginalIndex = item => routeHistory.value.findIndex(i => i[menuKey.url] === item[menuKey.url]);
+const getOriginalIndex = (item) =>
+  routeHistory.value.findIndex((i) => i[menuKey.url] === item[menuKey.url]);
 
-const isTabActive = routeItem => {
-  return route.path === routeItem[menuKey.url] || route.meta.targetMenuPath === routeItem[menuKey.url];
+const isTabActive = (routeItem) => {
+  return (
+    route.path === routeItem[menuKey.url] ||
+    route.meta.targetMenuPath === routeItem[menuKey.url]
+  );
 };
 
 // 计算可显示的标签数量
@@ -120,34 +142,44 @@ const calcMaxVisibleCount = () => {
 };
 
 // 更多下拉点击
-const handleMoreCommand = item => {
+const handleMoreCommand = (item) => {
   router.push({ path: item[menuKey.url] });
 };
 
 /** menu click START **/
 watch(
   route,
-  val => {
-    let currentRoute = userStore.menuArrWithoutEmptyUrl.find(i => i[menuKey.url] === val.path);
+  (val) => {
+    let currentRoute = userStore.menuArrWithoutEmptyUrl.find(
+      (i) => i[menuKey.url] === val.path
+    );
     if (!currentRoute) return;
     if (currentRoute[menuKey.menuType] != menuKey.menuValue) {
       function findParentRouteWithoutHidden(_route) {
-        let _parentRoute = userStore.menuArrWithoutEmptyUrl.find(i => i[menuKey.id] === _route.parentId);
+        let _parentRoute = userStore.menuArrWithoutEmptyUrl.find(
+          (i) => i[menuKey.id] === _route.parentId
+        );
         if (!_parentRoute) return;
-        if (_parentRoute[menuKey.menuType] == menuKey.menuValue) return _parentRoute;
+        if (_parentRoute[menuKey.menuType] == menuKey.menuValue)
+          return _parentRoute;
         findParentRouteWithoutHidden(_parentRoute);
       }
       currentRoute = findParentRouteWithoutHidden(currentRoute);
     }
-    if (routeHistory.value.findIndex(i => i[menuKey.url] === currentRoute[menuKey.url]) !== -1) return;
-    userStore.$patch(state => {
+    if (
+      routeHistory.value.findIndex(
+        (i) => i[menuKey.url] === currentRoute[menuKey.url]
+      ) !== -1
+    )
+      return;
+    userStore.$patch((state) => {
       state.routeHistory.push({
         [menuKey.url]: currentRoute[menuKey.url],
         [menuKey.title]: currentRoute[menuKey.title],
       });
     });
   },
-  { immediate: true },
+  { immediate: true }
 );
 
 // 点击标签跳转
@@ -161,9 +193,14 @@ const changeRoute = (currentRoute, index) => {
 const removeRouteHistory = (tabRoute, idx) => {
   if (routeHistory.value.length === 1) return;
   userStore.delRouterHistory(idx);
-  if (route.path == tabRoute[menuKey.url] || route.meta.targetMenuPath == tabRoute[menuKey.url]) {
+  if (
+    route.path == tabRoute[menuKey.url] ||
+    route.meta.targetMenuPath == tabRoute[menuKey.url]
+  ) {
     router.push({
-      path: routeHistory.value[idx] ? routeHistory.value[idx][menuKey.url] : routeHistory.value[idx - 1][menuKey.url],
+      path: routeHistory.value[idx]
+        ? routeHistory.value[idx][menuKey.url]
+        : routeHistory.value[idx - 1][menuKey.url],
     });
   }
 };
@@ -187,23 +224,25 @@ const rightClickMenus = ref([
 const handleResize = () => calcMaxVisibleCount();
 
 onMounted(() => {
-  ["click", "contextmenu"].forEach(item => {
+  ["click", "contextmenu"].forEach((item) => {
     on(document, item, blankClickRemoveMenu);
   });
   on(window, "resize", handleResize);
   nextTick(() => calcMaxVisibleCount());
 });
 onUnmounted(() => {
-  ["click", "contextmenu"].forEach(item => {
+  ["click", "contextmenu"].forEach((item) => {
     off(document, item, blankClickRemoveMenu);
   });
   off(window, "resize", handleResize);
 });
 
 // 监听事件-点击空白隐藏菜单
-const blankClickRemoveMenu = e => {
+const blankClickRemoveMenu = (e) => {
   if (!rightMenuVisible.value) return;
-  const isClickInMenuItem = e.target.className.split(" ").includes("router-tabs-item") && e.type === "contextmenu";
+  const isClickInMenuItem =
+    e.target.className.split(" ").includes("router-tabs-item") &&
+    e.type === "contextmenu";
   if (!rightMenuVisible.value || isClickInMenuItem) return;
   rightMenuVisible.value = false;
 };
@@ -220,13 +259,16 @@ const showRightMenu = (e, clickMenu) => {
 };
 
 // 菜单点击事件
-const handleRouterHistoryMenu = menuValue => {
-  const currentMenuInHistoryIdx = routeHistory.value.findIndex(i => i[menuKey.url] === currentMenu.value[menuKey.url]);
+const handleRouterHistoryMenu = (menuValue) => {
+  const currentMenuInHistoryIdx = routeHistory.value.findIndex(
+    (i) => i[menuKey.url] === currentMenu.value[menuKey.url]
+  );
   if (currentMenuInHistoryIdx === -1) return;
   // 刷新标签页
   if (
     menuValue === "Refresh" &&
-    (route.path === currentMenu.value[menuKey.url] || route.meta.targetMenuPath === currentMenu.value[menuKey.url])
+    (route.path === currentMenu.value[menuKey.url] ||
+      route.meta.targetMenuPath === currentMenu.value[menuKey.url])
   ) {
     router.replace({
       path: "/refresh",
@@ -247,7 +289,9 @@ const handleRouterHistoryMenu = menuValue => {
     removeMenuDirection: menuValue,
   });
   const isDelCurrentShowRoute = routeHistory.value.findIndex(
-    i => i[menuKey.url] === route.path || i[menuKey.url] === route.meta.targetMenuPath,
+    (i) =>
+      i[menuKey.url] === route.path ||
+      i[menuKey.url] === route.meta.targetMenuPath
   );
   // 是否删除当前浏览的页面路由
   if (
@@ -262,18 +306,23 @@ const handleRouterHistoryMenu = menuValue => {
 // 设置菜单可点击状态
 const setMenuDisabled = () => {
   const currentMenuInHistoryIdx = routeHistory.value.findIndex(
-    item => item[menuKey.url] === currentMenu.value[menuKey.url],
+    (item) => item[menuKey.url] === currentMenu.value[menuKey.url]
   );
   if (currentMenuInHistoryIdx === -1) return;
-  rightClickMenus.value.map(item => (item.disabled = false));
+  rightClickMenus.value.map((item) => (item.disabled = false));
   // 刷新标签页置灰状态
-  if (route.path !== currentMenu.value[menuKey.url] && route.meta.targetMenuPath !== currentMenu.value[menuKey.url]) {
-    const RefreshIdx = rightClickMenus.value.findIndex(item => item.value === "Refresh");
+  if (
+    route.path !== currentMenu.value[menuKey.url] &&
+    route.meta.targetMenuPath !== currentMenu.value[menuKey.url]
+  ) {
+    const RefreshIdx = rightClickMenus.value.findIndex(
+      (item) => item.value === "Refresh"
+    );
     rightClickMenus.value[RefreshIdx].disabled = true;
   }
   // 只剩单个标签，全部置灰（刷新除外）
   if (routeHistory.value.length === 1) {
-    rightClickMenus.value.map(item => {
+    rightClickMenus.value.map((item) => {
       if (item.value !== "Refresh") {
         item.disabled = true;
       }
@@ -282,12 +331,12 @@ const setMenuDisabled = () => {
   }
   // 关闭右侧标签页置灰
   if (currentMenuInHistoryIdx === routeHistory.value.length - 1) {
-    const RIdx = rightClickMenus.value.findIndex(item => item.value === "R");
+    const RIdx = rightClickMenus.value.findIndex((item) => item.value === "R");
     rightClickMenus.value[RIdx].disabled = true;
   }
   // 关闭左侧标签页置灰
   if (currentMenuInHistoryIdx === 0) {
-    const LIdx = rightClickMenus.value.findIndex(item => item.value === "L");
+    const LIdx = rightClickMenus.value.findIndex((item) => item.value === "L");
     rightClickMenus.value[LIdx].disabled = true;
   }
 };

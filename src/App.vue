@@ -58,7 +58,7 @@ function checkVersion() {
   // 必须放在 clearStorageAndCookies() 之后，否则刚写的值会被一起清掉。
   setLocalStorage("version", __APP_VERSION__);
 
-  // 控制台打印当前版本号
+  // 控制台打印当前版本号（开发者可见）。徽标跟随全局主色原生蓝 + 白字。
   console.log(`%c v${__APP_VERSION__} `, "background:#409eff;color:#fff;border-radius:3px;");
 }
 </script>

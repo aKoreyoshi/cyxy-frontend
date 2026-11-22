@@ -190,6 +190,11 @@ import { User, Lock, View, Hide, Close, Right } from "@element-plus/icons-vue";
 
 import { useUserStore } from "@/stores/user.js";
 import { useLayoutStore } from "@/stores/layout.js";
+// 登录成功要清掉上一次会话残留的产品录入草稿，键名与 store persist key 共用常量
+import {
+  useProductDraftStore,
+  PRODUCT_DRAFT_KEY,
+} from "@/stores/productDraft.js";
 import {
   setLocalStorage,
   getLocalStorage,
@@ -296,6 +301,19 @@ const handleLogin = async () => {
     if (remember.value) setLocalStorage(REMEMBER_KEY, form.username.trim());
     else removeLocalStorage(REMEMBER_KEY);
 
+    // 「下次登录时来到录入产品信息页应该是空白」——在这里清草稿。
+    // 退出登录已经由 utils/common.js 清过一次，但关掉浏览器 / cookie 过期时
+    // 未必会走那条路径，localStorage 里的草稿会一直留着；登录成功是唯一
+    // 每次新会话都必定经过的点，在这里再兜一次底最可靠。
+    // ⚠️ 顺序不能反：$reset() 会触发 persist 把初始 state 重新写回 localStorage，
+    //    必须先重置内存、再删 key，否则删掉的键马上又被写回来。
+    try {
+      useProductDraftStore().$reset();
+    } catch (e) {
+      console.error("[login] clear product draft", e);
+    }
+    removeLocalStorage(PRODUCT_DRAFT_KEY);
+
     ElMessage.success("登录成功");
     router.replace({ path: "/" });
   } catch (e) {
@@ -318,20 +336,27 @@ const handleLogin = async () => {
    暗色模式由 html.dark 覆盖同一组变量，结构完全不用动。
    ============================================================ */
 .login-shell {
-  --login-bg: #f7f9fd;
-  --login-grid: rgba(102, 126, 234, 0.055);
-  --login-arc: rgba(102, 126, 234, 0.1);
-  --login-band: rgba(102, 126, 234, 0.055);
-  --login-ink: #1b2030;
-  --login-ink-2: #5b6478;
-  --login-ink-3: #98a1b3;
+  /* 电光青柠配色（2026-11-22 全站换主色）——只换变量，版式一行不动。
+     骨架保持中性冷灰，荧光绿只作强调：品牌标记、按钮底、聚焦描边。 */
+  --login-bg: #eef0f2;
+  --login-grid: rgba(63, 107, 0, 0.05);
+  --login-arc: rgba(63, 107, 0, 0.09);
+  --login-band: rgba(63, 107, 0, 0.045);
+  --login-ink: #171717;
+  --login-ink-2: #525252;
+  --login-ink-3: #8a8f94;
   --login-surface: #ffffff;
-  --login-field: #f6f8fc;
-  --login-field-border: #e5e9f2;
-  --login-accent: #667eea;
-  --login-accent-dark: #4f63d2;
-  --login-accent-soft: #eef1fe;
-  --login-shadow: 0 24px 64px rgba(31, 45, 86, 0.13);
+  --login-field: #f6f7f5;
+  --login-field-border: #e2e5df;
+  /* accent：色块填充（荧光绿）。accent-dark：按钮 hover 用压深一档的绿，
+     保证 hover 时深字仍清晰。accent-ink：荧光绿当文字/描边时在浅底要压深。
+     accent-on：放在荧光绿块上的字，恒深墨 —— 绝不是白字（1.21:1 看不见）。 */
+  --login-accent: #b4ff39;
+  --login-accent-dark: #90cc2e;
+  --login-accent-ink: #3f6b00;
+  --login-accent-on: #10160a;
+  --login-accent-soft: #f0ffd6;
+  --login-shadow: 0 24px 64px rgba(23, 23, 23, 0.13);
 
   // 动效时长集中在这里：品牌平移、遮罩、面板共用同一组节奏。
   // 以后觉得「还是太快」，只调 --login-move / --login-panel-in 两个值即可。
@@ -460,11 +485,11 @@ const handleLogin = async () => {
     svg {
       width: 38px;
       height: 38px;
-      fill: var(--login-accent);
+      fill: var(--login-accent-ink); /* 标记描边色：亮底压深绿，暗底荧光绿 */
     }
     .mark-base {
       fill: none;
-      stroke: var(--login-accent);
+      stroke: var(--login-accent-ink);
       stroke-width: 1.6;
       stroke-linecap: round;
       opacity: 0.55;
@@ -545,8 +570,8 @@ const handleLogin = async () => {
   height: 48px;
   border: none;
   border-radius: 12px;
-  background: var(--login-accent);
-  color: #fff;
+  background: var(--login-accent); /* 荧光绿底 */
+  color: var(--login-accent-on); /* ⚠️ 深字：白字在荧光绿上仅 1.21:1，看不见 */
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 2px;
@@ -556,7 +581,7 @@ const handleLogin = async () => {
   &:hover:not(:disabled) {
     background: var(--login-accent-dark);
     transform: translateY(-2px);
-    box-shadow: 0 12px 26px rgba(102, 126, 234, 0.28);
+    box-shadow: 0 12px 26px rgba(63, 107, 0, 0.24); /* 中性偏绿的柔影，不用蓝紫彩色阴影 */
   }
   &:active:not(:disabled) {
     transform: translateY(0);
@@ -623,7 +648,7 @@ const handleLogin = async () => {
     display: block;
     font-size: 11px;
     letter-spacing: 2px;
-    color: var(--login-accent);
+    color: var(--login-accent-ink);
     margin-bottom: 12px;
   }
   h2 {
@@ -670,7 +695,7 @@ const handleLogin = async () => {
       position: absolute;
       z-index: 1;
       inset: -1px;
-      border: 2px solid var(--login-accent);
+      border: 2px solid var(--login-accent-ink);
       border-radius: 12px;
       pointer-events: none;
       opacity: 0;
@@ -731,7 +756,7 @@ const handleLogin = async () => {
 
   .field.is-float .field-label {
     transform: translateY(calc(var(--login-field-h) / -2)) scale(0.8);
-    color: var(--login-accent);
+    color: var(--login-accent-ink);
     // 垫一块与输入框 / 面板完全相同的底色：底色一致 + 层级在上，
     // 才能把边框线「咬」出干净的缺口，文字清晰且不留色差斑。
     background: var(--login-surface);
@@ -743,7 +768,7 @@ const handleLogin = async () => {
   // 浏览器不认识的伪类，整条规则都会被丢弃，主效果会跟着一起失效。
   .field:has(input:-webkit-autofill) .field-label {
     transform: translateY(calc(var(--login-field-h) / -2)) scale(0.8);
-    color: var(--login-accent);
+    color: var(--login-accent-ink);
     background: var(--login-surface);
   }
 
@@ -769,7 +794,7 @@ const handleLogin = async () => {
     flex: none;
 
     &:hover {
-      color: var(--login-accent);
+      color: var(--login-accent-ink);
     }
   }
 
@@ -795,7 +820,7 @@ const handleLogin = async () => {
       text-decoration: none;
 
       &:hover {
-        color: var(--login-accent);
+        color: var(--login-accent-ink);
       }
     }
   }
@@ -865,23 +890,27 @@ const handleLogin = async () => {
 
 /* ---------- 暗色：只换同一组变量，版式一行不动 ---------- */
 :global(html.dark) .login-shell {
-  --login-bg: #141a28;
-  --login-grid: rgba(133, 167, 255, 0.06);
-  --login-arc: rgba(133, 167, 255, 0.14);
-  --login-band: rgba(133, 167, 255, 0.06);
-  --login-ink: #eef2fb;
-  --login-ink-2: #a8b2c8;
-  --login-ink-3: #8a95ad;
-  --login-surface: #1d2536;
-  --login-field: #232c40;
-  --login-field-border: #303b52;
-  --login-accent: #8093f5;
-  --login-accent-dark: #667eea;
-  --login-accent-soft: rgba(128, 147, 245, 0.18);
+  /* 暗色骨架用深墨（不是纯黑），荧光绿在这种底上可以直接当文字，13.85:1。
+     色块填充仍是荧光绿 + 深字；文字/描边换成荧光绿本体（深底够亮）。 */
+  --login-bg: #0e100f;
+  --login-grid: rgba(180, 255, 57, 0.045);
+  --login-arc: rgba(180, 255, 57, 0.1);
+  --login-band: rgba(180, 255, 57, 0.045);
+  --login-ink: #edefe9;
+  --login-ink-2: #a6aea8;
+  --login-ink-3: #828a84;
+  --login-surface: #171a18;
+  --login-field: #20241f;
+  --login-field-border: #323732;
+  --login-accent: #b4ff39;
+  --login-accent-dark: #c3ff61;
+  --login-accent-ink: #b4ff39;
+  --login-accent-on: #10160a;
+  --login-accent-soft: rgba(180, 255, 57, 0.14);
   --login-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
 }
-// 标志现在是纯主题色图标（不再是深色方块），暗色下 --login-accent
-// 会自动换成浅蓝紫，无需为它单独写一套反色覆盖。
+// 标志是纯主题色图标（不再是深色方块），明暗两态都读 --login-accent
+// （荧光绿）：亮色深字方块感、暗色直接发光，无需单独写反色覆盖。
 
 /* ---------- 窄屏 / 矮屏收敛 ---------- */
 @media (max-width: 640px) {

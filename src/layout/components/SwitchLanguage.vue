@@ -6,10 +6,14 @@
       :class="headerToolHoverClasses"
       @click.self="handleChangeLanguage"
     >
+      <!-- 去掉模板写死的正红 #ee1c25 / 深蓝 #002164：那对高饱和色在卡片顶栏里
+           是全屏最跳的一块。改成读 --cy-lang-* 变量并保留原色兜底 ——
+           另外三种布局没有这两个变量，仍是原来的红蓝、外观不变；只有三卡布局
+           （card-shell.scss）会把它们覆盖成中性灰。 -->
       <el-switch
         v-model="isZh"
         inline-prompt
-        style="--el-switch-on-color: #ee1c25; --el-switch-off-color: #002164"
+        class="cy-lang-switch"
         active-text="中"
         inactive-text="EN"
       />
@@ -30,4 +34,11 @@ const handleChangeLanguage = () => {
 };
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+/* 原样的红蓝只作为兜底值：不用 CSS 变量是因为这个开关被四种布局共用，
+   只有三卡布局要换成中性灰，其它三种必须保持原样（见 card-shell.scss）。 */
+.cy-lang-switch {
+  --el-switch-on-color: var(--cy-lang-on, #ee1c25);
+  --el-switch-off-color: var(--cy-lang-off, #002164);
+}
+</style>

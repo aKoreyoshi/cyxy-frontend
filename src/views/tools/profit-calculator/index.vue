@@ -1,11 +1,48 @@
 <template>
   <div class="profit-calculator" v-loading="prefillLoading">
+    <!-- 页面标识（2026-11-22 用户要求「给利润测算页面添加一个合适的 logo」）。
+         本页原先没有任何页面级标识，直接从「关联产品」卡片开始，和「录入产品
+         信息」页的标题栏不在一个层级。这里补一个与侧栏品牌方块同语言的 mark：
+         荧光绿底 + 纯黑线性图形，读 --neon / --neon-on（这两个 token 在
+         accent-theme.scss 的 :root 唯一定义、html.dark 不覆盖 → 亮暗恒定），
+         不新造色板、不碰全局主色。图形是「上升折线 + 箭头 + 基线」，表达利润
+         测算的结果导向；用 CSS mask + SVG data-uri 而不是新增 iconfont 字符
+         （项目 iconfont 只有 8 个原生图标），颜色才能跟随 --neon-on。
+         mark 纯装饰 → aria-hidden；页面语义交给 h2 标题。 -->
+    <header class="page-brand">
+      <span class="page-brand__mark" aria-hidden="true"></span>
+      <div class="page-brand__text">
+        <h2 class="page-brand__title">利润测算「单个订单」</h2>
+        <p class="page-brand__sub">
+          按单品核算总成本、利润与利润率，结果可保存为方案
+        </p>
+      </div>
+      <!--
+        2026-11-23：两个全局操作从「关联产品」条上移到页面标题行右侧。
+        标题行右侧原本是一整片空白，正好放下；与 h2 同一水平线靠
+        align-items:center，靠右由 .page-brand__actions 的 margin-left:auto 承担。
+        ⚠️ 只搬 DOM 位置：@click 绑定的 handleReset / handleClear、按钮文案、
+           type="primary" 全部原样保留，功能零改动。
+      -->
+      <div class="page-brand__actions">
+        <el-button type="primary" @click="handleReset"
+          >重置为示例数据</el-button
+        >
+        <el-button @click="handleClear" type="info" plain>清空重算</el-button>
+      </div>
+    </header>
+
     <!-- 顶部：关联产品（可选）——选中后自动带出产品已有信息，不选则纯手动测算 -->
     <el-row :gutter="16">
       <el-col :span="24">
         <el-card shadow="never" class="block-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-index">01</span>
+              <h3 class="card-title">关联产品</h3>
+            </div>
+          </template>
           <div class="product-bar">
-            <span class="product-bar__label">关联产品</span>
             <el-select
               v-model="selectedProductId"
               filterable
@@ -32,17 +69,30 @@
               }}
             </span>
             <!--
-              两个全局操作挪到本条最右侧：以前它们和「方案名称 / 保存测算」一起挤在
-              页面最底部，想重置或清空都得滚到最下面。现在进页面就能操作。
-              用一层 div 包住 + margin-left:auto 靠右，窄屏换行时两个按钮仍成组，
-              不会和上面的搜索下拉、状态说明挤散。按钮的点击事件与类型保持原样。
+              2026-11-22 新增「商品数量」：它是「本次测算的单个订单里该商品有几件」，
+              与「头程费用 (单件产品)」相乘得到「头程总费用 (单个订单)」，
+              这一项才进入产品总成本（2026-11-23 用户确认的口径修正）。
+              ⚠️ 它不属于产品固有属性，切换关联产品时 prefill 不会覆盖，
+                 用户刚填的件数要保留。
+              2026-11-23：按钮组已上移到标题行，本项靠自己的 margin-left:auto
+                 独占本行最右 —— 即「商品数量靠右对齐」，全条只留这一个 auto。
             -->
-            <div class="product-bar__actions">
-              <el-button type="primary" @click="handleReset"
-                >重置为示例数据</el-button
+            <div class="product-bar__qty">
+              <span class="product-bar__qty-label">商品数量</span>
+              <el-input
+                v-model.number="form.orderQuantity"
+                type="number"
+                min="1"
+                class="product-bar__qty-input"
               >
-              <el-button @click="handleClear">清空重算</el-button>
+                <template #append>件</template>
+              </el-input>
             </div>
+            <!--
+              2026-11-23：两个全局按钮已上移到 .page-brand 标题行右侧，本条不再放。
+              商品数量因此成为这一行最后一个元素，靠它自己的 margin-left:auto
+              独占右侧 —— 即「商品数量靠右对齐」，无需再加第二个 auto。
+            -->
           </div>
         </el-card>
       </el-col>
@@ -54,7 +104,8 @@
         <el-card shadow="never" class="block-card">
           <template #header>
             <div class="card-header">
-              <span class="card-title">产品尺寸</span>
+              <span class="card-index">02</span>
+              <h3 class="card-title">产品尺寸</h3>
               <span class="card-sub"
                 >全局唯一尺寸入口，下方 cm / inch 由此处自动换算</span
               >
@@ -112,85 +163,23 @@
       </el-col>
     </el-row>
 
-    <el-row :gutter="16">
-      <!-- 区块 1：产品成本计算 -->
-      <el-col :xs="24" :md="12">
+    <!-- 费用区（2026-11-22 晚用户第二次调整）：左列「头程运费计算 + 产品成本计算」
+         上下叠放，右列「FBA费用计算」单独一张，两列底边对齐；
+         「产品利润计算」通宽平铺在最下面。
+         ⚠️ 刻意不用 el-row / el-col：项目已知 768~992px 之间 :xs/:md 都不命中会塌宽，
+            改用纯 CSS Grid + 一条媒体查询降单列，断点只有一处、所有窄屏都覆盖。
+         ⚠️ 6 张卡仍然是同一份 form / 同一条 computed(() => calculate(form.value))，
+            搬的只是 DOM 位置，任何字段、v-model、计算口径都没动。 -->
+    <div class="fee-grid">
+      <div class="fee-grid__stack">
         <el-card shadow="never" class="block-card">
           <template #header>
             <div class="card-header">
-              <span class="card-title">产品成本计算</span>
-              <span class="card-sub">人民币成本与按售价计提的费用</span>
-            </div>
-          </template>
-          <el-form label-position="top">
-            <el-row :gutter="16">
-              <el-col :span="12">
-                <el-form-item label="采购/生产成本 (含运费)">
-                  <el-input
-                    v-model.number="form.purchaseCost"
-                    type="number"
-                    min="0"
-                  >
-                    <template #append>￥</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="广告费用占比">
-                  <el-input v-model.number="form.adRate" type="number" min="0">
-                    <template #append>%</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="VAT 费用 (仅限欧洲)">
-                  <el-input v-model.number="form.vatRate" type="number" min="0">
-                    <template #append>%</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="其它杂费">
-                  <el-input
-                    v-model.number="form.miscRate"
-                    type="number"
-                    min="0"
-                  >
-                    <template #append>%</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-divider content-position="left">计算结果</el-divider>
-            <el-row :gutter="16">
-              <el-col :span="12">
-                <div class="calc-cell is-result">
-                  <span class="calc-label">产品总成本</span>
-                  <span class="calc-value strong">{{
-                    money(result.totalCostCny)
-                  }}</span>
-                </div>
-              </el-col>
-              <el-col :span="12">
-                <div class="calc-cell is-result">
-                  <span class="calc-label">实际垫资成本</span>
-                  <span class="calc-value">{{
-                    money(result.advanceCostCny)
-                  }}</span>
-                </div>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-card>
-      </el-col>
-
-      <!-- 区块 2：头程运费计算 -->
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never" class="block-card">
-          <template #header>
-            <div class="card-header">
-              <span class="card-title">头程运费计算</span>
-              <span class="card-sub">实重与抛重取大者计费</span>
+              <span class="card-index">03</span>
+              <h3 class="card-title">头程运费计算</h3>
+              <span class="card-sub"
+                >单件头程 × 商品数量 = 整单头程（进总成本）</span
+              >
             </div>
           </template>
           <el-form label-position="top">
@@ -214,8 +203,11 @@
                 </div></el-col
               >
             </el-row>
-            <el-row :gutter="12">
-              <!-- 手填项在前，计算结果紧随其后 -->
+            <el-row :gutter="12" class="weight-row">
+              <!-- 手填项在前，计算结果紧随其后。
+                   ⚠️ 这一行三列内容不等高：中间「抛货体积重」有两行数值最高，
+                      左右是单行的输入框 / 下拉。weight-row 的样式让左右数据框沉底，
+                      三者下边缘与中间格齐平（详见 <style> 中的说明）。 -->
               <el-col :xs="24" :sm="8" :md="8">
                 <el-form-item label="产品重量 /kg">
                   <el-input
@@ -296,6 +288,17 @@
                 </el-form-item>
               </el-col>
             </el-row>
+            <!-- 2026-11-22 头程口径重构：两种配送方式统一只保留「头程费用 (单件产品)」
+                 这一个数据。原来 SEND 的「当前产品配送费($) + 商品总数量(当前产品)」
+                 与自选承运人的「运费单价(元/kg)」全部去掉 —— 单件头程不再由
+                 重量 / 单价 / 件数二次推算，直接取这里填的值。
+                 数据两种来源：① 关联产品 → 后端 prefill 用产品档案的
+                 「当前产品总运费 ÷ 商品总数量」算好带入（SEND 的美元已按汇率折
+                 人民币，所以本框单位恒为 ￥/件；缺任一项则自动填 0）；
+                 ② 未关联产品 → 用户手动填写。框始终可编辑，方便覆盖自动带出值。
+                 ⚠️ 2026-11-23 口径修正：本框只是单件头程的「来源」，不是最终进
+                 总成本的量；进总成本的是下方结果「头程总费用 (单个订单)」
+                 = 商品数量 × 本框。名字跟着口径互换，避免「总费用」挂在单件上误导。 -->
             <el-row :gutter="12">
               <el-col :xs="24" :sm="12" :md="12">
                 <el-form-item label="物流商">
@@ -305,80 +308,114 @@
                   />
                 </el-form-item>
               </el-col>
-              <!-- 亚马逊 SEND：显示当前产品的配送费($) + 当前产品件数（关联产品时只读）；
-                   自选承运人：显示运费单价（头程方式可自动带出，可手改） -->
-              <el-col :xs="24" :sm="12" :md="12" v-if="!amazonSend">
-                <el-form-item label="运费单价">
+              <el-col :xs="24" :sm="12" :md="12">
+                <el-form-item label="头程费用 (单件产品)">
                   <el-input
-                    v-model.number="form.firstLegPrice"
+                    v-model.number="form.firstLegUnitCostCny"
                     type="number"
                     min="0"
                   >
-                    <template #append>元/kg</template>
+                    <template #append>￥/件</template>
                   </el-input>
+                  <div class="calc-hint">{{ firstLegUnitCostHint }}</div>
                 </el-form-item>
               </el-col>
-              <template v-else>
-                <el-col :xs="24" :sm="12" :md="12">
-                  <el-form-item label="头程总费用 (当前产品)">
-                    <el-input
-                      v-model.number="form.shippingTotalFeeUsd"
-                      type="number"
-                      min="0"
-                      :disabled="sendFeeLocked"
-                    >
-                      <template #append>$</template>
-                    </el-input>
-                    <div class="calc-hint">
-                      {{
-                        sendFeeLocked
-                          ? "从产品档案只读带入，要改请先到产品详情编辑"
-                          : "未关联产品，可手动填写当前产品的配送费"
-                      }}
-                    </div>
-                  </el-form-item>
-                </el-col>
-                <el-col :xs="24" :sm="12" :md="12">
-                  <el-form-item label="商品总数量 (当前产品)">
-                    <el-input
-                      v-model.number="form.totalUnits"
-                      type="number"
-                      min="0"
-                      :disabled="sendFeeLocked"
-                    >
-                      <template #append>件</template>
-                    </el-input>
-                  </el-form-item>
-                </el-col>
-              </template>
             </el-row>
             <el-row :gutter="12">
               <el-col :span="12">
                 <div class="calc-cell is-result">
-                  <span class="calc-label">头程运费 (单件)</span>
+                  <span class="calc-label">头程总费用 (单个订单)</span>
                   <span class="calc-value strong">{{
-                    money(result.firstLegCostCny)
+                    money(result.firstLegOrderCostCny)
                   }}</span>
-                  <span class="calc-hint">{{
-                    amazonSend
-                      ? "当前产品配送费 × 汇率 ÷ 当前产品件数"
-                      : "MAX(实重, 抛货体积重) × 运费单价"
+                  <span class="calc-hint"
+                    >商品数量 {{ result.orderQuantity ?? 1 }} 件 × 头程费用
+                    (单件产品)
+                    {{
+                      money(result.firstLegCostCny)
+                    }}；此项进入产品总成本</span
+                  >
+                </div>
+              </el-col>
+            </el-row>
+          </el-form>
+        </el-card>
+
+        <el-card shadow="never" class="block-card cost-card">
+          <template #header>
+            <div class="card-header">
+              <span class="card-index">04</span>
+              <h3 class="card-title">产品成本计算</h3>
+              <span class="card-sub">人民币成本与按售价计提的费用</span>
+            </div>
+          </template>
+          <el-form label-position="top">
+            <el-row :gutter="16">
+              <el-col :span="12">
+                <el-form-item label="采购/生产成本 (含运费)">
+                  <el-input
+                    v-model.number="form.purchaseCost"
+                    type="number"
+                    min="0"
+                  >
+                    <template #append>￥</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="广告费用占比">
+                  <el-input v-model.number="form.adRate" type="number" min="0">
+                    <template #append>%</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="VAT 费用 (仅限欧洲)">
+                  <el-input v-model.number="form.vatRate" type="number" min="0">
+                    <template #append>%</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="其它杂费">
+                  <el-input
+                    v-model.number="form.miscRate"
+                    type="number"
+                    min="0"
+                  >
+                    <template #append>%</template>
+                  </el-input>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <el-divider content-position="left">计算结果</el-divider>
+            <el-row :gutter="16">
+              <el-col :span="12">
+                <div class="calc-cell is-result">
+                  <span class="calc-label">产品总成本</span>
+                  <span class="calc-value strong">{{
+                    money(result.totalCostCny)
+                  }}</span>
+                </div>
+              </el-col>
+              <el-col :span="12">
+                <div class="calc-cell is-result">
+                  <span class="calc-label">实际垫资成本</span>
+                  <span class="calc-value">{{
+                    money(result.advanceCostCny)
                   }}</span>
                 </div>
               </el-col>
             </el-row>
           </el-form>
         </el-card>
-      </el-col>
-    </el-row>
-
-    <el-row :gutter="16">
-      <!-- 区块 3：FBA 运费（尾程）计算 -->
-      <el-col :xs="24" :md="12">
+      </div>
+      <div class="fee-grid__side">
         <el-card shadow="never" class="block-card">
           <template #header>
             <div class="card-header">
-              <span class="card-title">FBA费用计算</span>
+              <span class="card-index">05</span>
+              <h3 class="card-title">FBA费用计算</h3>
               <span class="card-sub"
                 >费率随尺寸分段与售价区间浮动，已含燃油附加</span
               >
@@ -406,7 +443,10 @@
               >
             </el-row>
             <el-row :gutter="16">
-              <el-col :span="12">
+              <!-- 2026-11-22：左「产品重量 /磅」只有一行、右「计费重」有三行，
+                   两格原本顶对齐、左边下方留一大块空白。给这两列加
+                   fba-weight-cell，样式里让 calc-cell 撑满列高 → 底边齐平。 -->
+              <el-col :span="12" class="fba-weight-cell">
                 <div class="calc-cell">
                   <span class="calc-label">产品重量 /磅</span>
                   <span class="calc-value"
@@ -414,7 +454,7 @@
                   >
                 </div>
               </el-col>
-              <el-col :span="12">
+              <el-col :span="12" class="fba-weight-cell">
                 <div class="calc-cell is-bill-weight">
                   <span class="calc-label">计费重 (实重/体积重取大)</span>
                   <div class="bill-weight-main">
@@ -599,120 +639,130 @@
             </el-row>
           </el-form>
         </el-card>
-      </el-col>
+      </div>
+    </div>
 
-      <!-- 区块 4：产品利润计算 -->
-      <el-col :xs="24" :md="12">
-        <el-card shadow="never" class="block-card">
-          <template #header>
-            <div class="card-header">
-              <span class="card-title">产品利润计算</span>
-              <span class="card-sub">最终产出</span>
-            </div>
-          </template>
-          <el-form label-position="top">
-            <el-row :gutter="16">
-              <el-col :span="12">
-                <el-form-item label="汇率 (USD → CNY)">
-                  <!-- 进页面自动带出全局参数「最新汇率」，但框保持可编辑：
+    <!-- 「产品利润计算」单独通宽平铺在费用区下边 -->
+    <div class="fee-grid__full">
+      <el-card shadow="never" class="block-card">
+        <template #header>
+          <div class="card-header">
+            <span class="card-index">06</span>
+            <h3 class="card-title">产品利润计算</h3>
+            <span class="card-sub">最终产出</span>
+          </div>
+        </template>
+        <el-form label-position="top">
+          <!-- 2026-11-23：售价 / 汇率 / 目标利润率 / 最低销售佣金 四项同一行，
+               最低销售佣金在最右。每列 :span=6（6×4=24 正好一行）；
+               ⚠️ 仍用固定 :span 而非 :xs/:md，避开项目 768~992px 断点空档塌宽坑。
+               gutter 16→24、输入框由 .profit-inputs 的 max-width 缩短，
+               相邻框之间才留出足够空白（详见 <style>）。
+               ⚠️ 只改栅格与宽度：v-model、文案、append「获取最新汇率」按钮一个没动。 -->
+          <el-row :gutter="24" class="profit-inputs">
+            <el-col :span="6">
+              <el-form-item label="售价">
+                <el-input
+                  v-model.number="form.salePriceUsd"
+                  type="number"
+                  min="0"
+                >
+                  <template #append>$</template>
+                </el-input>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6" class="profit-inputs__rate">
+              <el-form-item label="汇率 (USD → CNY)">
+                <!-- 进页面自动带出全局参数「最新汇率」，但框保持可编辑：
                        不加 disabled / readonly，用户手改后按手改值算（需求明确要求）。 -->
-                  <el-input
-                    v-model.number="form.exchangeRate"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    @input="markExchangeRateManual"
-                  >
-                    <template #append>
-                      <el-button
-                        :loading="exchangeRateSyncing"
-                        @click="handleRefreshExchangeRate"
-                      >
-                        获取最新汇率
-                      </el-button>
-                    </template>
-                  </el-input>
-                  <div class="calc-hint">{{ exchangeRateHint }}</div>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="售价">
-                  <el-input
-                    v-model.number="form.salePriceUsd"
-                    type="number"
-                    min="0"
-                  >
-                    <template #append>$</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="目标利润率 (仅用于提示)">
-                  <el-input
-                    v-model.number="form.targetMargin"
-                    type="number"
-                    min="0"
-                  >
-                    <template #append>%</template>
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="最低销售佣金 (原表未启用)">
-                  <el-switch
-                    v-model="form.useMinCommission"
-                    inline-prompt
-                    active-text="启用"
-                    inactive-text="停用"
-                  />
-                </el-form-item>
-              </el-col>
-            </el-row>
-
-            <el-divider content-position="left">计算结果</el-divider>
-            <el-row :gutter="16">
-              <el-col :span="24">
-                <div class="result-main" :class="`is-${result.marginStatus}`">
-                  <div class="result-item">
-                    <span class="result-label">利润</span>
-                    <span class="result-value">{{
-                      money(result.profitCny)
-                    }}</span>
-                  </div>
-                  <div class="result-item">
-                    <span class="result-label">利润率</span>
-                    <span class="result-value">{{
-                      percent(result.marginRate)
-                    }}</span>
-                    <el-tag
-                      class="result-tag"
-                      :type="marginTagType"
-                      size="small"
-                      effect="dark"
-                      >{{ marginStatusText }}</el-tag
+                <el-input
+                  v-model.number="form.exchangeRate"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  @input="markExchangeRateManual"
+                >
+                  <template #append>
+                    <el-button
+                      :loading="exchangeRateSyncing"
+                      @click="handleRefreshExchangeRate"
                     >
-                  </div>
-                </div>
-              </el-col>
-              <el-col :span="12">
-                <div class="calc-cell is-result">
-                  <span class="calc-label">到手收入 (售价折人民币)</span>
-                  <span class="calc-value">{{ money(result.revenueCny) }}</span>
-                </div>
-              </el-col>
-              <el-col :span="12">
-                <div class="calc-cell is-result">
-                  <span class="calc-label">产品总成本</span>
-                  <span class="calc-value">{{
-                    money(result.totalCostCny)
+                      获取最新汇率
+                    </el-button>
+                  </template>
+                </el-input>
+                <div class="calc-hint">{{ exchangeRateHint }}</div>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="目标利润率 (仅用于提示)">
+                <el-input
+                  v-model.number="form.targetMargin"
+                  type="number"
+                  min="0"
+                >
+                  <template #append>%</template>
+                </el-input>
+              </el-form-item>
+            </el-col>
+            <el-col :span="6">
+              <el-form-item label="最低销售佣金 (原表未启用)">
+                <el-switch
+                  v-model="form.useMinCommission"
+                  inline-prompt
+                  active-text="启用"
+                  inactive-text="停用"
+                />
+              </el-form-item>
+            </el-col>
+          </el-row>
+
+          <el-divider content-position="left">计算结果</el-divider>
+          <!-- 2026-11-23：利润与利润率从「上下两个独立绿框」改成
+               「同一个框内左右两半」，左利润、右利润率。
+               左列仍是售价总收入 / 产品总成本上下两格，两列 stretch 等高。
+               ⚠️ 只改容器结构：数值、标签文案、状态色、达标 tag、
+                  money()/percent() 取值全部沿用原来，计算口径零改动。 -->
+          <div class="profit-result">
+            <div class="profit-result__left">
+              <div class="calc-cell is-result profit-result__tile">
+                <span class="calc-label">售价总收入 (售价折人民币)</span>
+                <span class="calc-value">{{ money(result.revenueCny) }}</span>
+              </div>
+              <div class="calc-cell is-result profit-result__tile">
+                <span class="calc-label">产品总成本</span>
+                <span class="calc-value">{{ money(result.totalCostCny) }}</span>
+              </div>
+            </div>
+            <div class="result-main" :class="`is-${result.marginStatus}`">
+              <div class="result-item">
+                <span class="result-label">利润</span>
+                <div class="result-item__main">
+                  <span class="result-value">{{
+                    money(result.profitCny)
                   }}</span>
                 </div>
-              </el-col>
-            </el-row>
-          </el-form>
-        </el-card>
-      </el-col>
-    </el-row>
+              </div>
+              <div class="result-item">
+                <span class="result-label">利润率</span>
+                <div class="result-item__main">
+                  <span class="result-value">{{
+                    percent(result.marginRate)
+                  }}</span>
+                  <el-tag
+                    class="result-tag"
+                    :type="marginTagType"
+                    size="small"
+                    effect="dark"
+                    >{{ marginStatusText }}</el-tag
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </el-form>
+      </el-card>
+    </div>
 
     <!-- 计算过程明细 -->
     <el-row :gutter="16">
@@ -720,7 +770,7 @@
         <el-card shadow="never" class="block-card">
           <template #header>
             <div class="card-header">
-              <span class="card-title">计算过程明细</span>
+              <h3 class="card-title">计算过程明细</h3>
               <span class="card-sub"
                 >按计算顺序列出全部中间结果，便于逐项核对</span
               >
@@ -802,7 +852,6 @@ import {
   SHIPPING_METHOD_OPTIONS,
   FIRST_LEG_METHOD_OPTIONS,
   firstLegMethodMap,
-  isAmazonSend,
 } from "@/views/product/options.js";
 import {
   saveProfit,
@@ -810,6 +859,8 @@ import {
   getProductPrefill,
   getReturnFee,
 } from "@/api/profit.js";
+// 关联产品时后端若仍是旧进程（返回的 DTO 缺单件头程字段），用它兜底取产品档案原始费用
+import { getProductDetail } from "@/api/product.js";
 // 汇率：当前生效值走全局参数「最新汇率」，趋势数据走 /api/dict/exchange-rate，两者别混用
 import {
   getLatestExchangeRate,
@@ -1045,7 +1096,8 @@ const handleProductChange = async (id) => {
   prefillLoading.value = true;
   try {
     const data = await getProductPrefill(id);
-    applyPrefill(data);
+    console.log("product", data);
+    await applyPrefill(data, id);
     ElMessage.success("已带出产品信息，请补选佣金类目等手填项后测算");
   } catch (e) {
     /* ignore */
@@ -1055,7 +1107,7 @@ const handleProductChange = async (id) => {
 };
 
 /** 后端 prefill（snake_case）→ 本地表单（camelCase）；null 字段不覆盖现值 */
-const applyPrefill = (data) => {
+const applyPrefill = async (data, productId) => {
   if (!data) return;
   const f = form.value;
   if (data.size_unit) f.sizeUnit = data.size_unit;
@@ -1082,12 +1134,60 @@ const applyPrefill = (data) => {
     ["inbound_config_fee_usd", "inboundConfigFeeUsd"],
     ["monthly_storage_usd", "monthlyStorageUsd"],
     ["shipping_total_fee_usd", "shippingTotalFeeUsd"],
+    ["shipping_total_fee_cny", "shippingTotalFeeCny"],
     ["total_units", "totalUnits"],
+    // 2026-11-22 新口径：头程费用 (单件产品) 由后端按「产品总运费 ÷ 件数」算好带回。
+    // 后端在两项缺其一时明确返回 0（不是 null），走 numMap 的通用规则就能把
+    // 上一次手填的值清成 0，符合「未填则填充为 0」；不要给这个字段开特例跳过。
+    ["first_leg_unit_cost_cny", "firstLegUnitCostCny"],
   ];
   numMap.forEach(([k, fk]) => {
     const v = data[k];
     if (v !== null && v !== undefined && v !== "") f[fk] = Number(v);
   });
+
+  /* ⚠️ 兼容旧后端进程：prefill 的「头程费用(单件产品)」是 2026-11-22 晚才加的，
+     JVM 不重启就不会加载新 class，返回的 DTO 里根本没有这一项。以前这里拿到
+     undefined 直接跳过，输入框保持默认值 0 —— 正是「关联产品后总是 0」的原因。
+     现在缺字段时用产品档案的原始费用本地复算，口径与后端 prefill 完全一致：
+       AMAZON_SEND   → 配送总费用($) × 汇率 ÷ 商品总数量（美元要折成 ￥）
+       SELF_CARRIER  → 配送总费用(￥) ÷ 商品总数量（本来就是人民币，不折汇率）
+     两项缺任一、件数 ≤ 0 一律 0；后端明确返回 0 属于「产品确实缺数据」的
+     合法结果，不会触发这里，避免把正常的 0 又算成别的值。 */
+  if (
+    data.first_leg_unit_cost_cny === null ||
+    data.first_leg_unit_cost_cny === undefined ||
+    data.first_leg_unit_cost_cny === ""
+  ) {
+    let src = data;
+    // 旧进程的 prefill 可能既不带 ￥ 总费用、也不带配送方式，这种情况补一次
+    // 产品详情拿全：SEND 产品若被误判成自选承运人，会拿空的 ￥ 列去除，结果仍是 0。
+    // 新后端已带出单件字段，整个分支走不到，正常路径零额外请求。
+    const needDetail =
+      !!productId &&
+      (data.shipping_method == null ||
+        (data.shipping_method !== "AMAZON_SEND" &&
+          data.shipping_total_fee_cny == null));
+    if (needDetail) {
+      try {
+        const detail = await getProductDetail(productId);
+        if (detail) src = { ...data, ...detail };
+      } catch (e) {
+        /* 详情失败也不阻断带出，按已有数据能算多少算多少 */
+      }
+    }
+    const isSend = (src.shipping_method || f.shippingMethod) === "AMAZON_SEND";
+    const totalFee = Number(
+      isSend ? src.shipping_total_fee_usd : src.shipping_total_fee_cny
+    );
+    const units = Number(src.total_units);
+    const rate = Number(src.exchange_rate ?? f.exchangeRate);
+    const perUnit =
+      totalFee > 0 && units > 0
+        ? (isSend ? totalFee * rate : totalFee) / units
+        : 0;
+    f.firstLegUnitCostCny = Number(perUnit.toFixed(4));
+  }
 
   // 汇率单独处理：后端 prefill 带出的同样是全局参数「最新汇率」，
   // 但只有用户没手改过时才覆盖，避免突然抹掉用户刚填的结算汇率
@@ -1129,7 +1229,13 @@ const handleSave = async () => {
       shipping_method: f.shippingMethod,
       first_leg_method_code: f.firstLegMethodCode || null,
       shipping_total_fee_usd: f.shippingTotalFeeUsd,
+      shipping_total_fee_cny: f.shippingTotalFeeCny,
       total_units: f.totalUnits,
+      // 2026-11-22 新增：头程费用 (单件产品) 与商品数量。
+      // 后端 DTO 有同名字段，calculate() 优先取单件值；两者相乘得到的
+      // 「头程总费用 (单个订单)」才是进总成本 / 垫资成本的量。
+      first_leg_unit_cost_cny: f.firstLegUnitCostCny,
+      order_quantity: f.orderQuantity,
       commission_category: f.commissionCategory,
       return_category: f.returnCategory,
       return_rate: f.returnRate,
@@ -1208,8 +1314,10 @@ const lbOzText = (lb) => {
 /* ---------- 材积比下拉项 ---------- */
 const volumeDivisorOptions = [5000, 6000];
 
-/* ---------- 头程：配送方式分叉（与录入产品口径一致） ---------- */
-const amazonSend = computed(() => isAmazonSend(form.value.shippingMethod));
+/* ---------- 头程方式 / 配送方式下拉说明 ----------
+   2026-11-22 口径重构后，配送方式不再决定头程算法：两种模式统一读
+   「头程费用 (单件产品)」。这里只保留下拉的说明文案，
+   原来的 amazonSend / sendFeeLocked 两个分叉变量随之删掉。 */
 const currentShippingMethod = computed(
   () =>
     SHIPPING_METHOD_OPTIONS.find(
@@ -1219,13 +1327,22 @@ const currentShippingMethod = computed(
 const currentFirstLegMethod = computed(
   () => firstLegMethodMap[form.value.firstLegMethodCode] || null
 );
-// 关联产品时，SEND 的「当前产品费用/件数」从产品档案只读带入，不允许手改；
-// 纯手动测算（未关联产品）没有数据来源，放开手填，否则算法不可用
-const sendFeeLocked = computed(
-  () => amazonSend.value && !!selectedProductId.value
+
+/**
+ * 「头程费用 (单件产品)」的来源提示。
+ * 关联产品 = 后端 prefill 按产品档案自动算好（两项缺一则 0）；
+ * 没关联 = 用户自己填。输入框始终可编辑，方便覆盖自动带出的值，
+ * 所以这里只解释来源，不做 disabled（旧版 SEND 关联产品是只读的）。
+ */
+const firstLegUnitCostHint = computed(() =>
+  selectedProductId.value
+    ? "已按产品档案「当前产品总运费 ÷ 商品总数量」自动带入（SEND 美元已折人民币）；两项缺一则为 0，可手动修改"
+    : "未关联产品，请手动填写单件产品的头程费用"
 );
 
-// 头程方式切换：带出材积比与默认单价（与录入表单 handleMethodChange 同逻辑）
+// 头程方式切换：带出材积比与默认单价（与录入表单 handleMethodChange 同逻辑）。
+// ⚠️ 单价现在页面上已经没有输入框，只留在 form 里兼容旧草稿 / 后端兜底算法；
+//    真正进总成本的是 firstLegOrderCostCny（数量 × 单件），别把三个量混成一个。
 const handleFirstLegMethodChange = (code) => {
   const method = firstLegMethodMap[code];
   if (!method) return;
@@ -1341,12 +1458,16 @@ const detailRows = computed(() => {
       desc: "(佣金×20% + 配送费) × 退货率 + 阈值差 × 退货费，再折人民币",
     },
     {
-      name: "头程运费",
+      name: "头程费用 (单件产品)",
       value: money(r.firstLegCostCny),
-      desc:
-        form.value.shippingMethod === "AMAZON_SEND"
-          ? "亚马逊SEND：当前产品配送费 × 汇率 ÷ 当前产品件数"
-          : "自选承运人：MAX(实重, 抛重) × 运费单价",
+      desc: "取「头程费用 (单件产品)」输入值；关联产品时由产品档案总运费 ÷ 件数自动带入。只是来源，不直接进总成本",
+    },
+    {
+      name: "头程总费用 (单个订单)",
+      value: money(r.firstLegOrderCostCny),
+      desc: `商品数量 ${r.orderQuantity ?? 1} 件 × 头程费用 (单件产品) ${money(
+        r.firstLegCostCny
+      )}；这一项进入产品总成本与前期垫资成本`,
     },
     {
       name: "入库配置费 / 月度仓储费",
@@ -1361,12 +1482,12 @@ const detailRows = computed(() => {
     {
       name: "利润",
       value: money(r.profitCny),
-      desc: "到手收入 − 总成本",
+      desc: "售价总收入 − 总成本",
     },
     {
       name: "利润率",
       value: percent(r.marginRate),
-      desc: "利润 ÷ 到手收入",
+      desc: "利润 ÷ 售价总收入",
     },
   ];
 });
@@ -1398,9 +1519,15 @@ const handleClear = () => {
     shippingMethod: "SELF_CARRIER",
     firstLegMethodCode: "",
     shippingTotalFeeUsd: 0,
+    shippingTotalFeeCny: 0,
     totalUnits: 0,
     logisticsProvider: "",
     firstLegPrice: 0,
+    // 清空重算：头程费用 (单件产品) 归 0，商品数量回到「一个订单 1 件」的默认值。
+    // 不清成 undefined，否则 calc.js 会误判成老草稿、回退到旧的分叉算法；
+    // 数量按 1 是因为整单头程现在要进总成本，清成 0 会让人以为成本漏算。
+    firstLegUnitCostCny: 0,
+    orderQuantity: 1,
     commissionCategory: "",
     returnCategory: "",
     returnRate: 0,
@@ -1424,32 +1551,183 @@ const handleClear = () => {
 <style lang="scss" scoped>
 .profit-calculator {
   /* ============================================================
-     配色集中在这里，后期想换风格只改下面这几个 HEX 即可
+     配色集中在这里。2026-11-23 用户最终定案：参与利润计算的数据格用淡紫底。
+     ⚠️ 颜色边界：#ede7ff 只是【本页数据格】的中性底色，不是全站主色。
+        全局 --el-color-primary 仍是 Element 原生蓝，荧光绿 --neon 仍只做
+        点睛（顶部 logo / accent-theme.scss 的 .neon-* 类），两者一个字没动。
+        用户当晚的取舍链：荧光绿实底 → 嫌「光污染」降浅绿 → 最后改淡紫。
+     ⚠️ 用不透明实色而不是 rgba 叠加：叠在暗色卡面上会变成暗紫，黑字看不清；
+        亮/暗主题都是同一块淡紫 + 纯黑字，恒久可读。
+     ⚠️ 字写死纯黑 --neon-on（值就是 #000）：Element 的 --el-text-color-*
+        在暗色主题会自动翻成浅色，浅字压在淡紫上对比度不足。
+        变量名带 neon 只是历史来源，取的是「纯黑」这个事实，不挑底色。
      ============================================================ */
-  --cyxy-result-bg: #eaf2fc; // 计算结果卡片底色
-  --cyxy-result-border: #a8c7ee; // 计算结果卡片边框
-  --cyxy-bill-weight: #ffffff; // 计费重强调色（实线边框）
-  --cyxy-bill-weight-ring: #d97d97; // 计费重外圈环
+  --cyxy-data-bg: #ede7ff; // 淡紫：本页数据格统一底色，亮/暗恒定
+  --cyxy-result-bg: var(--cyxy-data-bg); // 结果格
   --cyxy-dual-key: #8c9bab; // 双单位卡片里的单位标签字色
 
-  .block-card {
+  /* 页面 logo 的图形（不是配色变量）：上升折线 + 箭头 + 基线。
+     ⚠️ mask 只取 SVG 的 alpha 通道，所以里面写 %23fff（白）不影响最终颜色，
+        真正颜色由 ::after 的 background-color: var(--neon-on) 决定。
+        别去改 data-uri 里的颜色，改了也不会生效。 */
+  --cy-profit-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 17.5l5.5-5.5 3.5 3.5L20 7'/%3E%3Cpath d='M15.2 7H20v4.8'/%3E%3Cpath d='M3 21h18'/%3E%3C/svg%3E");
+
+  /* ---- 页面标识：与侧栏品牌方块同一套语言 --------------------------------
+     荧光绿底 + 纯黑图形，亮/暗主题下颜色恒定（--neon / --neon-on 不被
+     html.dark 覆盖），不引入新色板、不给按钮/文字染绿。圆角 10px 沿用侧栏
+     菜单行的 --cy-sidebar-radius，与系统里其它小方块同频。
+     下边距 16px = --cy-card-gap：页面内卡片之间的统一间距，连同本次
+     「全站间距向首页看齐」一起保持一个数，别在这里另写 12px。 */
+  .page-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap; // 窄屏时按钮组整组换行到第二行，仍靠右
     margin-bottom: 16px;
 
-    /* 模块最外框加深：默认 --el-card-border-color 太浅，几乎看不见，
-       加深后与内部浅色单元格形成层次（表头分隔线同步生效） */
-    --el-card-border-color: var(--el-border-color-darker);
-    border-color: var(--el-border-color-darker);
+    /* 2026-11-23 标题行右侧的全局操作组：margin-left:auto 把整组推到最右，
+       与左侧 h2 同一水平线（父级 align-items:center）。
+       ⚠️ 全页只有这一处给标题行写 auto，商品数量的 auto 在另一条 flex 行里，
+          两者互不影响，不会平分空白。 */
+    &__actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-shrink: 0;
+      /* 标题块比按钮高（h2 下面还有一行副标题），整块居中会让按钮比
+         「利润测算」四个字低约 10px，看着像没在同一水平线上。
+         改成顶部对齐后，按钮中心与标题文字中心只差约 3px；
+         logo 仍走父级 align-items:center 居中，不受影响。 */
+      align-self: flex-start;
+    }
+
+    &__mark {
+      position: relative;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background-color: var(--neon, #b4ff39);
+
+      /* 伪元素必须显式写 content，否则不渲染；mask 让纯色块只显示图形部分 */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 9px;
+        background-color: var(--neon-on, #000000);
+        -webkit-mask: var(--cy-profit-mark) center / contain no-repeat;
+        mask: var(--cy-profit-mark) center / contain no-repeat;
+      }
+    }
+
+    &__text {
+      min-width: 0;
+    }
+
+    &__title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      line-height: 1.3;
+      /* 正文色走 Element 原生变量：亮底深字 / 暗底浅字自动翻转，零自定义 */
+      color: var(--el-text-color-primary);
+    }
+
+    &__sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--el-text-color-secondary);
+    }
   }
 
+  /* 分节卡（2026-11-22 晚按用户要求复刻「录入产品信息」页的卡内分节语言）。
+     ⚠️ 原来这里特意把 --el-card-border-color 加深，7 张 el-card 各带一道深边，
+        套在全站内容大卡里就成了「卡套卡」。改成和录入页 .form-section 同一套：
+        不描边、不投影，只比外层卡深/浅一档（--el-fill-color-light 是 Element
+        自带中性填充，亮 #f5f7fa / 暗自动翻转，切主题零分支），圆角内 12 < 外 16。
+     ⚠️ el-card 的 header/body 自带 20px padding，这里重新分配成「整卡 20px、
+        卡头与内容间距 16px」，等价于录入页分节卡 padding:20px + head margin-bottom:16px。
+        别直接给 .block-card 加 padding，会和 el-card 自带 padding 叠成 40px。 */
+  .block-card {
+    margin-bottom: 16px;
+    --el-card-border-color: transparent;
+    border: 0;
+    border-radius: calc(var(--cy-card-radius, 16px) - 4px);
+    background-color: var(--el-fill-color-light);
+    box-shadow: none;
+    transition: background-color var(--cy-shell-dur, 160ms)
+      var(--cy-shell-ease, ease);
+
+    :deep(.el-card__header) {
+      padding: 20px 20px 16px;
+      border-bottom: 0;
+    }
+
+    :deep(.el-card__body) {
+      padding: 0 20px 20px;
+    }
+  }
+
+  /* 费用区两列布局（2026-11-22 晚）。
+     ⚠️ minmax(0, 1fr) 而不是 1fr：列内 el-input / el-select 的最小内容宽度很大，
+        写死 1fr 会被内容撑出容器、出现横向滚动条。 */
+  .fee-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
+    margin-bottom: 16px;
+
+    @media (max-width: 991px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* 两列都是纵向 flex 栈：grid 的 stretch 先把两列拉到同一行高，
+     列内最后一张卡 flex:1 吃掉高度差 → 左右卡片底边精确对齐。
+     这样差额被收进「卡片内部」，而不是像原来那样漏在卡片外面形成一大片空白。 */
+  .fee-grid__stack,
+  .fee-grid__side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+
+    > .block-card {
+      margin-bottom: 0; // 间距交给 gap，否则会叠成 32px
+    }
+
+    > .block-card:last-child {
+      flex: 1 1 auto;
+    }
+  }
+
+  .fee-grid__full > .block-card {
+    margin-bottom: 16px; // 与下方「计算过程明细」保持全站统一的卡片间距
+  }
+
+  /* 卡头 = 编号 + 组名 + 说明，复刻录入页 .form-section__head：
+     编号用等宽数字安静地说明顺序，不放图标方块/彩色竖条（6 张各来一个
+     强调色会变成装饰噪音）。副标题保留原有口径说明，只降级成次要文字。 */
   .card-header {
     display: flex;
     align-items: baseline;
-    gap: 12px;
+    gap: 10px;
     flex-wrap: wrap;
   }
 
+  .card-index {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--el-text-color-placeholder);
+  }
+
   .card-title {
-    font-size: 20px;
+    margin: 0;
+    font-size: 17px;
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
@@ -1482,6 +1760,86 @@ const handleClear = () => {
     }
   }
 
+  /* ------------------------------------------------------------------
+     三处「内容不等高」的底边对齐（2026-11-22 用户逐点指出）
+     ------------------------------------------------------------------ */
+
+  /* ① 头程卡「产品重量 / 抛货体积重 / 材积比」一行。
+     中间 dual 格有两行数值、比左右的单行输入框 / 下拉高；el-row 会把三列
+     拉到同一高度，但左右内容默认顶对齐，输入框下方就空出一块（截图红框）。
+     做法：三列变纵向 flex，左右 el-form-item 撑满列高、把 content 用
+     margin-top:auto 沉到底；中间 dual 格也撑满列高。三者下边缘就落在同一条线上。
+     ⚠️ 只推 content、不动 label：label 仍贴顶，视觉上不会一行高一行低。 */
+  .weight-row {
+    align-items: stretch;
+
+    > .el-col {
+      display: flex;
+      flex-direction: column;
+    }
+
+    :deep(.el-form-item) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      margin-bottom: 18px; // 与 .calc-cell 的下边距保持一致
+    }
+
+    /* ⚠️ 真正让底边差 10px 的是 Element 自带的 .el-form-item__content：
+       它是 flex 行容器、被 flex:1 撑到 52px，又自带 align-items:center，
+       32px 的输入框在其中垂直居中 → 上下各空 10px。
+       让 content 内的子项底对齐，输入框底边就落到与中间 dual 格相同的线上。
+       label 仍在顶部，不动它。
+       ⚠️ 选择器要写全 .el-form-item .el-form-item__content 提高特异性：
+          只写一段时压不过 Element 自带规则；也别试图给 content 加
+          margin-top:auto —— flex:1 已经吃满空间，auto 分配不到剩余量。 */
+    :deep(.el-form-item .el-form-item__content) {
+      align-items: flex-end;
+    }
+
+    > .el-col > .calc-cell.dual {
+      flex: 1 1 auto;
+      margin-bottom: 18px;
+    }
+  }
+
+  /* ② 产品成本卡：grid 两列等高后这张卡被 flex:1 拉伸，内容只占上半截，
+     「计算结果」下方空一大片，而右侧 FBA 卡的结果格在卡片底部。
+     把 card / body / form 串成纵向 flex，只给「计算结果」分隔线加
+     margin-top:auto —— 分隔线和紧随其后的两格结果会一起沉到卡底，
+     与右侧 FBA 费用(总) 落在同一水平线。不需要额外包一层 wrapper。 */
+  .cost-card {
+    display: flex;
+    flex-direction: column;
+
+    :deep(.el-card__body) {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    :deep(.el-form) {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    :deep(.el-divider) {
+      margin-top: auto;
+    }
+  }
+
+  /* ③ FBA 卡「产品重量 /磅」与「计费重」同一行：左格一行、右格三行。
+     el-row 已让两列等高，只要让 calc-cell 撑满列高，底边自然齐平。 */
+  .fba-weight-cell {
+    display: flex;
+    flex-direction: column;
+
+    > .calc-cell {
+      flex: 1 1 auto;
+    }
+  }
+
   .calc-label {
     font-size: 12px;
     color: var(--el-text-color-secondary);
@@ -1495,21 +1853,57 @@ const handleClear = () => {
     margin-top: 2px;
   }
 
-  /* 计算结果卡片：与「只读中间量」区分开，换自定义底色 */
+  /* 计算结果卡片：与「只读中间量」区分开。2026-11-23 最终底色为淡紫，
+     让所有进利润公式的数据一眼可见；用户追加要求「取消外框线」，
+     所以直接 border:0 —— 淡紫色块本身就是边界，不再依赖 1px 描边。
+     ⚠️ 全页只有 .result-main（利润 / 利润率）保留框线，别在这里加回来。
+     ⚠️ 标签 / 数值 / 说明小字写死纯黑：全局样式读的是 Element 主题变量，
+        暗态会翻成浅灰，压在淡紫上几乎看不见。
+        小字用 opacity 降一档做层次，但仍是黑，不会随主题变色。 */
   .calc-cell.is-result {
     background-color: var(--cyxy-result-bg);
-    border-color: var(--cyxy-result-border);
+    border: 0;
+
+    .calc-label,
+    .calc-value,
+    .calc-hint {
+      color: var(--neon-on);
+    }
 
     .calc-label {
-      color: var(--el-text-color-regular);
+      opacity: 0.78;
+    }
+
+    .calc-hint {
+      opacity: 0.68;
     }
   }
 
-  /* 计费重：实线边框 + 外侧一圈环线，让结果更显眼 */
+  /* 计费重（FBA 卡）：2026-11-23 用户要求「去掉所有边框 + 浅色底」，
+     最终底色随其它数据格一起定为淡紫。
+     原来这里叠了两层：2px 实线边框 + 3px 粉红外环(box-shadow)，
+     两层一起清掉；box-shadow:none 必须写，只改 border 外环还会残留。
+     ⚠️ 淡紫底用不透明实色而不是 rgba 叠加：叠在暗色卡面上会变成暗紫，
+        黑字反而看不清。这里亮/暗主题都是同一块淡紫 + 黑字，
+        和结果格共用 --cyxy-data-bg（利润 / 利润率框按用户要求回中性底色）。
+     ⚠️ 内部标签 / 数值 / 说明小字同样写死黑色，理由同 .is-result；
+        el-tag 是 effect="dark" 自带深底白字，不用动。 */
   .calc-cell.is-bill-weight {
-    border: 2px solid var(--cyxy-bill-weight);
-    box-shadow: 0 0 0 3px var(--cyxy-bill-weight-ring);
+    border: 0;
+    box-shadow: none;
     border-radius: 6px;
+    background-color: var(--cyxy-data-bg);
+
+    .calc-label,
+    .calc-value,
+    .bill-weight-hint {
+      color: var(--neon-on);
+    }
+
+    .calc-label,
+    .bill-weight-hint {
+      opacity: 0.72;
+    }
   }
 
   .bill-weight-main {
@@ -1548,7 +1942,7 @@ const handleClear = () => {
     font-variant-numeric: tabular-nums;
 
     &.strong {
-      font-size: 16px;
+      font-size: 19px;
       font-weight: 600;
     }
   }
@@ -1558,12 +1952,79 @@ const handleClear = () => {
     color: var(--el-text-color-secondary);
   }
 
-  /* 最终结果：利润 + 利润率 */
-  .result-main {
-    display: flex;
-    gap: 32px;
-    padding: 16px 20px;
+  /* 2026-11-23 产品利润计算：四项输入同行、缩短输入框、加大间距。
+     ⚠️ 只缩 el-input 本身，不动 el-col 的栅格宽度：列内容区保持 1/4，
+        框变短后右侧自然留白，相邻框间距 = gutter(24) + 留白，
+        比原来「框撑满整列 + 16px gutter」宽松得多。
+     ⚠️ 汇率列带「获取最新汇率」append 按钮，单独放宽到 230px，
+        否则按钮会把数字区挤没；其余三项统一 190px。
+     ⚠️ 窄屏（≤991px，与费用区同一断点）把 el-col 降到 50% → 2×2，
+        避免四项在窄屏各挤 1/4 宽、append 按钮换行。
+        width/flex/max-width 三个一起写：Element 各版本 el-col 的
+        宽度实现不完全一致，写全才稳。 */
+  .profit-inputs {
+    :deep(.el-form-item__content .el-input) {
+      max-width: 190px;
+    }
+    :deep(.profit-inputs__rate .el-form-item__content .el-input) {
+      max-width: 230px;
+    }
+
+    @media (max-width: 991px) {
+      :deep(.el-col) {
+        flex: 0 0 50%;
+        max-width: 50%;
+        width: 50%;
+      }
+    }
+  }
+
+  /* 2026-11-23 计算结果：左列上下「售价总收入 / 产品总成本」，
+     右列「利润 | 利润率」合成同一个框、左右排列。
+     两列 align-items:stretch → 右框与左列整体等高，不用硬凑 margin。
+     ⚠️ 不用 el-row/el-col，避开项目 768~992px 断点空档坑。 */
+  .profit-result {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: stretch;
     margin-bottom: 18px;
+
+    @media (max-width: 991px) {
+      gap: 12px;
+    }
+  }
+
+  /* 左列两格各占一半高度；calc-cell 自带 margin-bottom:18px 要归零 */
+  .profit-result__left {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+
+    .profit-result__tile {
+      flex: 1 1 0;
+      margin-bottom: 0;
+    }
+
+    @media (max-width: 991px) {
+      gap: 12px;
+    }
+  }
+
+  /* 利润 + 利润率共用一个容器、同一道状态色边框，内部左右两半；
+     两半之间只加一条竖向分隔线，不再各自成框（用户明确要「同一个框」）。
+     2026-11-23 最终定案：这个框是【唯一保留框线】的数据格 ——
+     背景色调回原本的 Element 中性底色（亮态近白 / 暗态深色，自动翻转），
+     文字色回到 --el-text-color-* 主题色；状态色外框和内部竖分隔线保持不动。
+     其余淡紫数据格全部取消外框线，靠色块本身区分层级。
+     ⚠️ 这里不要写死淡紫底或黑字：底色随主题翻转，字色必须跟着翻，
+        否则暗色下会变成「深底 + 黑字」看不见。 */
+  .result-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    padding: 16px 20px;
     border-radius: 8px;
     background-color: var(--el-fill-color-lighter);
     border: 2px solid var(--el-border-color-lighter);
@@ -1577,12 +2038,35 @@ const handleClear = () => {
     &.is-danger {
       border-color: var(--el-color-danger-light-5);
     }
-  }
 
-  .result-item {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+    .result-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      padding: 0 20px;
+
+      /* 内部竖分隔线属于「框线保持」的一部分，沿用 Element 原生变量，
+         亮暗主题各取合适的灰；底色已回中性，不再需要写死半透明黑 */
+      & + .result-item {
+        border-left: 1px solid var(--el-border-color-lighter);
+      }
+    }
+
+    /* 数值与「达标」标签同一行，避免标签单独占一行显得散 */
+    .result-item__main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 991px) {
+      padding: 12px 14px;
+      .result-item {
+        padding: 0 12px;
+      }
+    }
   }
 
   .result-label {
@@ -1591,14 +2075,14 @@ const handleClear = () => {
   }
 
   .result-value {
-    font-size: 24px;
+    font-size: 20px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--el-text-color-primary);
   }
 
   .result-tag {
-    margin-left: 4px;
+    margin-left: 0;
   }
 
   :deep(.el-select-dropdown__item) {
@@ -1646,11 +2130,7 @@ const handleClear = () => {
     flex-wrap: wrap;
   }
 
-  .product-bar__label {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
+  /* 「关联产品」四个字已移到卡头（.card-header），这里不再放重复 label */
 
   .product-bar__select {
     width: 420px;
@@ -1662,14 +2142,27 @@ const handleClear = () => {
     color: var(--el-text-color-secondary);
   }
 
-  /* 顶部关联产品条最右侧的操作组：margin-left:auto 把整组推到 flex 行末；
-     flex-shrink:0 防止按钮被长状态文字挤变形，窄屏换行时两个按钮仍挨在一起 */
-  .product-bar__actions {
+  /* 2026-11-23：按钮组已上移到标题行，商品数量成为本条最后一个元素，
+     margin-left:auto 让它独占右侧 → 即「商品数量靠右对齐」。
+     ⚠️ 别再给本条其它元素加第二个 auto，否则空白被平分、数量框会被推回中间。 */
+  .product-bar__qty {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-left: auto;
     flex-shrink: 0;
   }
+
+  .product-bar__qty-label {
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    white-space: nowrap;
+  }
+
+  .product-bar__qty-input {
+    width: 130px;
+  }
+
+  /* 两个全局按钮的容器已上移到 .page-brand__actions，此处不再留样式 */
 }
 </style>

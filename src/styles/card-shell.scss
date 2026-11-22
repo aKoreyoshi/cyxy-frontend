@@ -1,0 +1,313 @@
+/* ============================================================================
+ * 卡片外壳 · 三卡骨架（侧栏卡 + 顶栏卡 + 内容卡），2026-11-21 第 3 件
+ * ----------------------------------------------------------------------------
+ * 【这一件要解决什么】
+ * 第 2 件把右侧整块（顶栏 + 历史标签 + 内容）收成一张大卡。本次用户看截图后
+ * 指出顶栏那两块「和卡片设计感不搭」，要求：
+ *   1) 顶栏（面包屑 + 右工具）抽出来单独成一张卡，居于最上方，与侧栏卡/内容卡
+ *      同一套圆角、发丝线、底色；
+ *   2) 去掉历史标签栏，只留面包屑居左 —— 这样顶栏左右都是一行、高度齐平；
+ *   3) 右工具区优化：语言开关去高饱和红、图标统一中性色、按功能分三组。
+ *
+ * 于是右侧从「一张大卡」变成「上下两张卡」：
+ *   ┌ 侧栏卡 ┐ ┌ 顶栏卡（面包屑 + 工具）┐
+ *   │        │ └ 8px 间隙 ──────────────┘  ← --cy-topbar-content-gap
+ *   │        │ ┌ 内容卡（业务内容）──────┐
+ *   │        │   ↑ 侧栏↔右列 16px 不变
+ *   └────────┘ └──────────────────────┘
+ *
+ * 【两个间距为什么要拆开】
+ * 第 4 件用户指出顶栏卡与内容卡之间的灰带偏宽，要求调小，并且「固定写死成
+ * 全局可用变量，后续所有页面与顶部固定状态栏之间都是这个间距」。于是把它从
+ * 原来一物二用的 --cy-card-gap:16px 里拆出 --cy-topbar-content-gap:8px，
+ * 挂在 :root 上供全局引用；侧栏↔右列的 16px（卡片间的组间距）保持不变。
+ * 8px 与 16px 同在 8pt 网格上，且「组内间距 < 组间间距」符合分组原则。
+ *
+ * 【为什么仍集中在 card-shell.scss】
+ * 沿用第 2 件的约定：外壳几何 / 背景 / 圆角只有这一处真源，侧栏皮肤读同一个
+ * token。顶栏卡是外壳的一部分，不是某个页面组件，自然也收口在这里。
+ * 所有选择器都带 .layout.cy-card-shell（3 个类起跳），用来压过 LayoutSideMenu
+ * 与各工具组件带 [data-v-xxx] 的 scoped 规则 —— 不靠 CSS 引入顺序取胜。
+ *
+ * 【间距数值依据】沿用第 2 件：IBM Carbon 卡间距 16px、8px 网格、
+ * tinted ground + white sheet、1px 发丝线、无阴影。
+ *
+ * 【2026-11-22 晚 · 全站间距统一（本次改动，覆盖下面所有历史数值叙述）】
+ * 用户对比截图发现：首页是「独立卡片平铺」，当时专门收敛过外框到 10px；
+ * 而系统管理 / 产品管理等其它菜单页仍是骨架最初的 12px 外框 + 8px 顶栏间隙，
+ * 切换菜单时卡片离边界的距离会跳一下，看着突兀。要求「所有页面的卡片间距
+ * 都向首页看齐，哪怕后续新增页面也要这样设置」。
+ *
+ * 落地方式（关键：提升为全局默认，而不是给每个页面补一条特例）：
+ *   ① --cy-card-inset 12px → 10px，右侧纵向栈四边统一读它（左边不再单独用
+ *      --cy-card-gap 的 16px），侧栏卡自己的 margin 也改读同一个变量；
+ *   ② --cy-topbar-content-gap 8px → 10px；
+ *   ③ 删掉首页 :has(.dashboard) 的三条外框特例 —— 现在全站默认值就是 10px，
+ *      新增页面挂在同一个外壳上自动继承，不需要写任何页面级样式；
+ *   ④ 首页仍保留「内容大卡透明 + 中间两层 padding 归零」，那是它「独立卡片
+ *      平铺」的结构特性，不是外框间距；其它页面的内容大卡与卡内 24px 留白
+ *      保持不动 —— 剥掉会让还没改成独立卡片的表格/表单裸露在灰画布上，
+ *      且会打乱表格高度公式。
+ *   ⚠️ 表格高度公式（第 7 节）引用的正是这两个变量，会自动跟着变，不用手改；
+ *      改完要实测列表页，别只改 margin 忘了它。
+ * ⚠️ 上面历史注释里出现的 8px / 12px / 「侧栏↔右列 16px」均为旧值，
+ *    现值一律以 :root 变量和本段为准。
+ * ========================================================================== */
+
+:root {
+  /* --- 几何：三张卡共用，改一处全站一起变 ------------------------------ */
+  --cy-card-radius: 16px;        /* 外圆角，实测后台中位值 */
+  /* 卡片「之间」的间距：首页 KPI 卡之间、分节卡之间、页面内卡片堆叠都读它。
+     ⚠️ 2026-11-22 晚起它不再兼作「侧栏↔右列」的外框间距，两件事拆成两个
+        变量：卡片之间 16px 归它，外框净距 10px 归 --cy-card-inset。混用一个
+        变量时改外框会连带改卡片间距，正是这次要消除的隐患。 */
+  --cy-card-gap: 16px;
+  /* 顶栏卡 ↔ 页面内容卡之间的间距（全局唯一真源）。
+     ⚠️ 用户明确要求「固定写死成全局可用变量，后续所有页面与顶部固定状态栏
+     之间都是这个」—— 所以定义在 :root，任何页面/组件都能直接引用它，
+     不要在各页面 scoped 里另写 margin-top。改这一个值，全站一起变。
+     2026-11-22 晚：8px → 10px。原先首页靠 :has(.dashboard) 特例覆盖成 10px、
+     其它菜单页仍是 8px，切换菜单时顶栏下方灰带会跳一下；现在全站一个值。 */
+  --cy-topbar-content-gap: 10px;
+  /* 视口外框留白：侧栏卡/右列距视口四边、以及侧栏卡↔右列的净距，全站唯一值。
+     2026-11-22 晚：12px → 10px，把首页当时定的 10px 标准推广到所有菜单页。
+     ⚠️ 这是「外壳」规则，新增页面自动继承，不需要（也不应该）在页面里另写
+        margin；这正是用户要求的「哪怕后续新增页面也要这样设置」。 */
+  --cy-card-inset: 10px;
+  --cy-topbar-h: 48px;           /* 顶栏卡高度，与原 header 高一致（common.scss $headerHeight） */
+  --cy-card-pad: 12px;           /* 仅作记录：真正值在 common.scss，两边各 12px 合计 24px */
+
+  /* --- 三层明度：画布 / 卡片 / 发丝线 ----------------------------------- */
+  --cy-shell-bg: #e8eaee;        /* 亮色画布：中性冷灰，与白卡约 15% 明度差 */
+  --cy-card-surface: #ffffff;    /* 亮色卡片面：侧栏卡、顶栏卡、内容卡同色 */
+  --cy-card-line: rgba(23, 23, 23, 0.08);   /* 外边发丝线：正文色 8% */
+  --cy-shell-line: rgba(23, 23, 23, 0.06);  /* 卡内分隔线，比外边线更弱一档 */
+
+  /* --- 动效：与侧栏皮肤同一条曲线，主题切换只过渡颜色 ------------------ */
+  --cy-shell-dur: 160ms;
+  --cy-shell-ease: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html.dark {
+  --cy-shell-bg: #0c0e0d;        /* 深墨画布 */
+  --cy-card-surface: #1b1e1c;    /* 卡片比画布亮一档，贴近 Element overlay */
+  --cy-card-line: rgba(237, 239, 233, 0.1);
+  --cy-shell-line: rgba(237, 239, 233, 0.08);
+}
+
+/* 语言开关的中性色：只定义在三卡布局作用域内，不写进 :root / html.dark。
+   这样另外三种布局拿不到这两个变量，SwitchLanguage 的兜底值（原红蓝）生效，
+   外观完全不变 —— 一次只改一种布局。深灰底配白字 ≥ 4.8:1。 */
+.layout.cy-card-shell {
+  --cy-lang-on: #4b5563;
+  --cy-lang-off: #6b7280;
+}
+
+html.dark .layout.cy-card-shell {
+  --cy-lang-on: #7c8595;
+  --cy-lang-off: #4b5563;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. 外壳画布
+ *    只给带 .cy-card-shell 的那一种布局上色；另外三种布局与登录页不受影响。
+ * ------------------------------------------------------------------------- */
+.cy-card-shell {
+  background-color: var(--cy-shell-bg);
+  transition: background-color var(--cy-shell-dur) var(--cy-shell-ease);
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. 右侧纵向栈：包住「顶栏卡 + 内容卡」
+ *    四边统一 var(--cy-card-inset)(10px)。2026-11-22 晚起所有菜单页与首页共用
+ *    同一套外框净距：左边原来单独用 --cy-card-gap(16px) 拉侧栏间距，现在与其余
+ *    三边合并，不再有「首页 10px / 其它页 12~16px」两套数值。
+ *    ⚠️ 卡片「之间」的 16px 仍由 --cy-card-gap 单独管，别把两者合回去。
+ *    min-width/min-height:0 不可省：flex 子项默认是 min-width:auto，业务表格
+ *    会把它顶宽、顶高，把卡片撑破。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell > .cy-card-shell__column {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: var(--cy-card-inset);
+}
+
+/* ---------------------------------------------------------------------------
+ * 3. 顶栏卡：面包屑 + 右工具，独立成卡、顶部与侧栏卡齐平
+ *    flex-shrink:0 保证窄屏时它不被内容卡挤压变矮。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell > .cy-card-shell__column > .cy-topbar-card {
+  flex: 0 0 var(--cy-topbar-h);
+  height: var(--cy-topbar-h);
+  min-height: var(--cy-topbar-h);
+  box-sizing: border-box;
+  border: 1px solid var(--cy-card-line);
+  border-radius: var(--cy-card-radius);
+  background-color: var(--cy-card-surface);
+  /* 圆角裁掉顶栏自身的直角背景；工具区的 dropdown/drawer 都 teleport 到 body，
+     右键菜单和 backtop 是 fixed，不会被这里裁掉。 */
+  overflow: hidden;
+  transition:
+    background-color var(--cy-shell-dur) var(--cy-shell-ease),
+    border-color var(--cy-shell-dur) var(--cy-shell-ease);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. 内容卡：只装业务内容，与顶栏卡之间留 --cy-topbar-content-gap（8px）
+ *    间距走全局常量，见 :root —— 后续任何页面与顶栏之间都沿用这个值。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell > .cy-card-shell__column > .cy-card-shell__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin-top: var(--cy-topbar-content-gap);
+  border: 1px solid var(--cy-card-line);
+  border-radius: var(--cy-card-radius);
+  background-color: var(--cy-card-surface);
+  overflow: hidden;
+  transition:
+    background-color var(--cy-shell-dur) var(--cy-shell-ease),
+    border-color var(--cy-shell-dur) var(--cy-shell-ease);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4b. 首页取消「内容大卡」：卡片自己就是一层（2026-11-22）
+ *    用户指出：内容卡被全局套在所有菜单页上、固定尺寸、没有个性化。首页看板
+ *    要的是「一个个独立卡片悬浮在画布上」——如果外面再包一张白卡，就变成
+ *    「卡片叠卡」，多了一层。所以只在「内容区里渲染的是首页 .dashboard」时，
+ *    把这张大卡的底色/描边抹成透明，让看板内部卡片直接坐在 --cy-shell-bg 上。
+ *    ⚠️ 为什么用 :has() 而不是直接删掉第 4 节的卡片样式：另外那些菜单页（产品、
+ *       参数、利润测算……）的表单/表格还没有改成独立卡片，剥掉这层大卡它们会
+ *       裸露在灰画布上散架。用 :has(.dashboard) 精准只作用于首页，其它页面不动，
+ *       将来哪个页面改好了独立卡片，照这个模式加一条即可。
+ *    ⚠️ 只覆盖视觉属性（底色/描边），保留 flex 布局、8px 间距、overflow 与过渡：
+ *       布局尺寸不动 → .table-auto-fill 高度公式（第 7 节）无需重算。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell > .cy-card-shell__column > .cy-card-shell__main:has(.dashboard) {
+  background-color: transparent;
+  border-color: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+ * 4c. 首页「独立卡片平铺」只剩这一条结构特例（2026-11-22 晚重整）
+ *
+ * 原委：首页最初三处留白过大（实测顶 56 / 左 64 / 右 60px），根因是多层
+ * padding 叠加——dashboard 24 + main-wrapper 12 + main-content 12，再叠上
+ * column 左右 margin(16/12) 与 main 的 margin-top(8)。当时用三条
+ * :has(.dashboard) 外框特例把 column 左右、main margin-top 直接压成 10px。
+ *
+ * ⚠️ 2026-11-22 晚那三条外框特例已【全部删除】：用户要求所有菜单页的外框
+ *    间距都向首页看齐，所以把 10px 提升成 :root 的全局默认值（--cy-card-inset
+ *    与 --cy-topbar-content-gap），首页与其它页面现在共用同一套规则，新增页面
+ *    自动继承。这里只保留首页独有的「中间两层 padding 归零」—— 因为首页的
+ *    外层大卡已透明，卡片要直接贴在 10px 净距上；其它页面的表格仍依赖
+ *    main-wrapper 的 12px（见 common.scss 的表格高度公式），绝不能全局归零。
+ * ⚠️ 卡片之间的 16px gap 一直没动，由各 grid 自己读 --cy-card-gap。
+ * ------------------------------------------------------------------------- */
+/* 特异性必须压过 common.scss scoped 编译出的 [data-v] 规则（约 4 个类），
+   这里 5~6 个类稳赢；background 已在第 4b 节转透明，此处只管 padding。 */
+.layout.cy-card-shell .cy-card-shell__main:has(.dashboard) .layout-main-content,
+.layout.cy-card-shell .cy-card-shell__main:has(.dashboard) .layout-main-content .main-wrapper {
+  padding: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. 把卡内的 chrome 融进卡片，避免「卡里再套一张白卡」
+ *    .main-wrapper 自带的 padding 12px 一个像素都不能改（表格高度公式依赖它）。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell .layout-header {
+  background-color: transparent;
+}
+
+.layout.cy-card-shell .layout-main-content,
+.layout.cy-card-shell .layout-main-content .main-wrapper {
+  background-color: transparent;
+}
+
+.layout.cy-card-shell .layout-main-content .main-wrapper {
+  border-radius: 0;
+}
+
+/* 「内容区透明」个性化开关：原本会把两层刷成页面底色、把卡片打穿。
+   在新骨架下统一收回透明，开关仍可用，只去掉内层 padding 的视觉。 */
+.layout.cy-card-shell .layout-main-content.transparent,
+.layout.cy-card-shell .layout-main-content.transparent .main-wrapper {
+  background-color: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. 顶栏右工具区：去红 + 统一色 + 分组
+ *    - 语言开关：SwitchLanguage.vue 去掉了写死的内联红蓝，改读 --cy-lang-* 变量；
+ *      这两个变量只在本布局作用域定义（见文件上方），其它三种布局走组件兜底红蓝。
+ *    - 图标：统一取 regular 文字色（Element 图标本身是 currentColor）。
+ *    - 分组分隔线：组件里埋了 .cy-tool-sep，默认 display:none；只在本布局显示。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell .cy-topbar-card .el-icon {
+  color: var(--el-text-color-regular);
+}
+
+.layout.cy-card-shell .cy-topbar-card .cy-tool-sep {
+  display: block;
+  flex: 0 0 1px;
+  width: 1px;
+  height: 18px;
+  margin: 0 8px;
+  background-color: var(--cy-shell-line);
+}
+
+/* 面包屑分隔符压淡一档，让它退到背景、不抢页面标题的注意力 */
+.layout.cy-card-shell .cy-topbar-card .el-breadcrumb__separator {
+  color: var(--el-text-color-placeholder);
+  font-weight: 400;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. 表格高度补偿（本件重算，⚠️ 最容易错的地方）
+ *    common.scss 的 .table-auto-fill 写死 calc(100vh - 138px)，
+ *    138 = 顶栏 48 + 历史标签 42 + 内容 padding 24 + wrapper padding 24。
+ *    本件删掉了标签栏（−42）、新增顶栏卡与内容卡间隙、外框上下留白。
+ *    ⚠️ 2026-11-22 晚外框 12→10、顶栏间隙 8→10 后，新的业务内容可用高度
+ *      = 100vh − 20(外框 10×2) − 48(顶栏) − 10(卡间隙) − 24 − 24 = 100vh − 126。
+ *    公式直接引用 --cy-card-inset / --cy-topbar-h / --cy-topbar-content-gap：
+ *    改间距表格高度自动跟随，不会出现「间距改了但表格算错高度、底部溢出或
+ *    留白」这种不同步的坑 —— 这也是本次敢把 10px 提升为全站默认值的前提。
+ *    这里用更高特异性的规则写完整公式，不借用 --cy-shell-frame-loss，
+ *    避免「基准 138 + 一个负值」这种反直觉、日后难维护的写法。
+ *    另外三种布局没有 .cy-card-shell，仍走 common.scss 的 138px，行为不变。
+ * ------------------------------------------------------------------------- */
+.layout.cy-card-shell .table-auto-fill {
+  height: calc(
+    100vh
+    - var(--cy-card-inset) * 2
+    - var(--cy-topbar-h)
+    - var(--cy-topbar-content-gap)
+    - 24px
+    - 24px
+  );
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. 折叠态与窄屏
+ *    侧栏收起后宽度变 64px，侧栏↔右列间隙与外框四边一样是
+ *    --cy-card-inset(10px)，顶栏↔内容是 --cy-topbar-content-gap(10px)；
+ *    右侧列自动变宽，无需重算。
+ * ------------------------------------------------------------------------- */
+@media (max-width: 768px) {
+  .layout.cy-card-shell > .cy-card-shell__column {
+    margin-left: var(--cy-card-inset);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * 9. 无障碍：尊重系统「减少动态效果」
+ * ------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .cy-card-shell,
+  .layout.cy-card-shell > .cy-card-shell__column > .cy-topbar-card,
+  .layout.cy-card-shell > .cy-card-shell__column > .cy-card-shell__main {
+    transition: none;
+  }
+}

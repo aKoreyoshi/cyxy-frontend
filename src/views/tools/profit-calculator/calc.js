@@ -141,12 +141,24 @@ export function calculate(form) {
   const weightKg = Number(form.weightKg) || 0;
   const weightLb = weightKg * UNIT_FACTORS.kgToLb;
 
-  /* 3. 头程运费：按配送方式分叉（与录入产品的口径一致）
-     AMAZON_SEND：单件 = 当前产品配送总费用($) × 汇率 ÷ 当前产品件数；件数缺失按 0 处理。
-     费用与件数都从「整票」改成「当前产品」，分子分母同步缩小，所以公式本身不用改
-     SELF_CARRIER（含空值，历史口径）：取实重与抛重大者 × 单价 */
+  /* 3. 头程费用（单件产品）与头程总费用（单个订单）
+     2026-11-22 口径重构：页面不再按配送方式分叉填「总费用$+件数」或「运费单价」，
+     两种配送方式统一只填「头程费用 (单件产品)」，它直接就是单件头程。
+     ⚠️ 兼容旧草稿：firstLegUnitCostCny 为 null / undefined / 空串时回退原分叉算法
+        （SEND 总费用×汇率÷件数 / 自选 MAX(实重,抛重)×单价），避免老草稿一升级
+        头程全变 0；后端 ProfitCalcService.calculate() 有同样的兜底，两边口径一致。
+     ⚠️ 2026-11-23 用户确认的口径修正：单件输入只是「来源」，真正进产品总成本 /
+        前期垫资成本的是「整单头程 = 商品数量 × 单件头程」。总成本公式本身没改，
+        只把代入量从 firstLegCostCny 换成 firstLegOrderCostCny。
+        数量缺省按 1 件（页面默认值），历史草稿与回归基准零漂移；显式填 0 才算 0 件。 */
+  const hasUnitCostInput =
+    form.firstLegUnitCostCny !== null &&
+    form.firstLegUnitCostCny !== undefined &&
+    form.firstLegUnitCostCny !== "";
   let firstLegCostCny;
-  if (form.shippingMethod === "AMAZON_SEND") {
+  if (hasUnitCostInput) {
+    firstLegCostCny = Number(form.firstLegUnitCostCny) || 0;
+  } else if (form.shippingMethod === "AMAZON_SEND") {
     const totalUnits = Number(form.totalUnits) || 0;
     firstLegCostCny =
       totalUnits > 0
@@ -156,6 +168,14 @@ export function calculate(form) {
     firstLegCostCny =
       Math.max(weightKg, volWeightKg) * (Number(form.firstLegPrice) || 0);
   }
+  // null / undefined / 空串 = 页面默认的 1 件；只有显式填 0 才按 0 件算。
+  // 不能写成 Number(x) || 0：旧草稿没这个字段时整单会变 0，头程凭空消失。
+  const rawQuantity = form.orderQuantity;
+  const orderQuantity =
+    rawQuantity === null || rawQuantity === undefined || rawQuantity === ""
+      ? 1
+      : Number(rawQuantity) || 0;
+  const firstLegOrderCostCny = orderQuantity * firstLegCostCny;
 
   /* 4. 尺寸分段 + 计费重（体积重 lb 参与取大） */
   const sizeTier = resolveSizeTier(sizeInch, weightLb);
@@ -192,6 +212,8 @@ export function calculate(form) {
   const monthlyStorageUsd = Number(form.monthlyStorageUsd) || 0;
 
   // 到手收入 / 总成本：用「佣金金额」替代原来的「佣金费率 × 售价」，单一费率时结果完全一致
+  // ⚠️ 头程代入「整单」而不是「单件」：单件输入框只是新来源，用户 2026-11-23 明确
+  //    最终参与成本计算的是「头程总费用 (单个订单)」。数量默认 1 时两者相等。
   const revenueCny = price * rate;
   const totalCostCny =
     ((adRate + vatRate + miscRate) * price +
@@ -202,9 +224,10 @@ export function calculate(form) {
       monthlyStorageUsd) * rate +
     purchaseCost +
     returnCostCny +
-    firstLegCostCny;
+    firstLegOrderCostCny;
 
-  const advanceCostCny = purchaseCost + firstLegCostCny + commission.amount * rate;
+  const advanceCostCny =
+    purchaseCost + firstLegOrderCostCny + commission.amount * rate;
   const fbaTotalCny =
     (fba.fee + storageFeeUsd + returnFeeUsd + inboundConfigFeeUsd + monthlyStorageUsd) * rate +
     returnCostCny;
@@ -223,6 +246,8 @@ export function calculate(form) {
     billWeightLb,
     billWeightBasis,
     firstLegCostCny,
+    orderQuantity,
+    firstLegOrderCostCny,
     sizeTierKey: sizeTier.key,
     sizeTierLabel: sizeTier.label,
     priceBand: fba.band,
@@ -273,9 +298,17 @@ export function createDefaultForm() {
     shippingMethod: "SELF_CARRIER",
     firstLegMethodCode: "",
     shippingTotalFeeUsd: 0,
+    shippingTotalFeeCny: null, // 关联产品时由 prefill 带回，供旧后端下的本地兜底复算用
     totalUnits: 0,
     logisticsProvider: "",
     firstLegPrice: 46,
+    // 2026-11-22 新口径：头程费用 (单件产品)（￥/件）。示例值 16.1 = MAX(0.22, 抛重 0.35) × 46，
+    // 与旧算法在示例尺寸下的结果相同；数量默认 1 件，所以整单头程也是 16.1，
+    // 「重置为示例数据」后总成本 / 利润和重构前一致。
+    // 老字段 firstLegPrice / shippingTotalFeeUsd / totalUnits 仍留在草稿里兼容旧数据与后端兜底。
+    firstLegUnitCostCny: 16.1,
+    // 单个订单内的商品数量，默认 1 件；它与单件头程相乘后的「整单头程」才进总成本。
+    orderQuantity: 1,
     commissionCategory: "宠物用品",
     returnCategory: "宠物用品",
     returnRate: 4.13,

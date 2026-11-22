@@ -3,7 +3,7 @@
     "id": "1",
     "parentId": "0",
     "url": "/home",
-    "title": "首页",
+    "title": "工作台",
     "icon": "icon-shouye",
     "menuType": 0
   },
@@ -91,6 +91,7 @@
     "parentId": "4",
     "url": "/tools/profit-calculator",
     "title": "利润测算",
+    "icon": "icon-profit",
     "menuType": 0
   },
   {

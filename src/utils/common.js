@@ -1,11 +1,16 @@
 import cookies from "js-cookie";
 import { ElMessage } from "element-plus";
 import { useUser } from "@/hooks/useUser.js";
-// 退出登录时要把利润测算草稿一起清掉（键名与 store 的 persist key 共用一个常量）
+// 退出登录时要把两种「填了一半」的草稿一起清掉
+//（键名与各自 store 的 persist key 共用一个常量，避免改了 key 漏改这里）
 import {
   useProfitCalculatorStore,
   PROFIT_DRAFT_KEY,
 } from "@/stores/profitCalculator.js";
+import {
+  useProductDraftStore,
+  PRODUCT_DRAFT_KEY,
+} from "@/stores/productDraft.js";
 
 // ==================== 登录 & 存储 ====================
 
@@ -32,6 +37,16 @@ export function removeAllLoginInfo() {
   // 再删落盘 key：必须放在 $reset 之后 —— $reset 会触发 persist 把初始 state
   // 重新写一遍，先删的话马上就会被写回来。
   removeLocalStorage(PROFIT_DRAFT_KEY);
+
+  // 「录入产品信息」草稿同理：退出登录（含接口 401 被动登出）时一并清掉。
+  // 不这么做的话，换个账号登录、再进录入页会看到上一个人填到一半的产品资料。
+  // 顺序与上面完全一致：$reset 清内存 → 再删 key（原因见上一段注释）。
+  try {
+    useProductDraftStore().$reset();
+  } catch (error) {
+    console.error("[removeAllLoginInfo] clear product draft", error);
+  }
+  removeLocalStorage(PRODUCT_DRAFT_KEY);
 
   cookies.remove("Authorization");
   removeLocalStorage("user");

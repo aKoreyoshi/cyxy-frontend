@@ -1,0 +1,567 @@
+/* ============================================================================
+ * 侧栏皮肤 · 卡片式侧栏（用户第一件改造需求，2026-11-21）
+ * ----------------------------------------------------------------------------
+ * 【为什么单独一个文件】
+ * 项目里已经有四套样式体系（Tailwind / layout 的 scoped scss / Element 的 --el-*
+ * 变量 / 登录页 --login-*）。侧栏要重做视觉，如果散落到各页面的 scoped 里，
+ * 以后调一个间距要找五个地方。所以本文件把所有「覆盖 Element Plus 菜单」的
+ * 规则集中收口，且全部选择器都带 `.cy-sidebar-card` 前缀 —— 不写裸的
+ * `.el-menu-item`，避免把顶栏菜单、其它布局一起带歪。
+ * 唯一例外是第 7 节的折叠弹层：它被 teleport 到 body，挂不到侧栏下面，
+ * 因此改用 el-menu 的 popper-class 生成的 `.cy-sidebar-popup` 作作用域
+ * （只由 LayoutSideMenu 传入），同样不写裸的全局 `.el-menu--popup`。
+ *
+ * 【为什么有些规则要多带一级 `.layout`】
+ * LayoutSideMenu.vue / HeaderTitle.vue 的 scoped 样式会给选择器追加 [data-v-xxx]
+ * 属性，优先级常与这里的三类名选择器打平，而生产构建里组件 CSS 的注入顺序
+ * 在全局样式之后。凡是和 scoped 规则直接对撞的（菜单容器高度、背景色），
+ * 一律多加一级 `.layout` 把优先级压实，不依赖 CSS 文件顺序。
+ *
+ * 【为什么用「变量重映射」而不是逐条硬覆盖】
+ * Element Plus 的菜单颜色全部读 `--el-menu-*` 变量，而本项目在
+ * element-theme.scss（:root / html:not(.dark)）和 dark.scss（html.dark，含
+ * !important）里都改过这些变量。如果在下面硬写 background-color 去对抗，
+ * 就得跟着比 `!important` 和优先级，Element 一升级就悄悄失效。
+ * 这里改成在侧栏容器上「就近重定义」同名变量：变量继承是就近生效的，
+ * 所有基于它的规则（包括 dark.scss 里带 !important 的那条）会自动取到新值。
+ * 只有 dark.scss 里直接写 color 的那几条才需要额外用高特异性压回去。
+ *
+ * 【强调色为什么绑定主色变量】
+ * 菜单选中态的强调色不写死，绑定 var(--el-color-primary)（2026-11-22 架构
+ * 重构后为 Element 原生蓝 #409eff），与站内其它组件永远是同一套主色。
+ * ⚠️ 唯一例外是品牌 logo 方块：用户 2026-11-22 明确要求换成「已经约定好的
+ *    荧光绿」，所以 --cy-sidebar-accent 改读 --neon（accent-theme.scss 的
+ *    :root 唯一真源，html.dark 不覆盖 → 亮/暗主题下是同一支绿，不会被压深）。
+ *    这个 token 全项目只有 logo 方块在用，改它不会影响菜单选中态 / 竖条 /
+ *    焦点框（那些读 --cy-sidebar-accent-ink，仍是原生蓝）。
+ *    绿底上的图形必须配纯黑 --neon-on：白 / #B4FF39 只有约 1.21:1，看不清。
+ *
+ * 【亮暗双主题：两套 token，规则不变】
+ * 第 1 件用户要求「侧栏底色不要改为深色背景」，所以初版侧栏恒浅色。
+ * 第 5 件用户明确改口：「最开始设计侧边导航栏时只让它永久亮色主题，现在也
+ * 请你加入亮暗主题的调整」—— 于是这里补一组 html.dark 变量覆盖。
+ *
+ * 关键做法是**只换 token、不动规则**：本文件所有样式都读 --cy-sidebar-* 变量，
+ * 连 Element 菜单变量也是通过 mixin 就近重映射到这些变量。所以只要在
+ * html.dark 下换掉变量值，侧栏的容器/文字/hover/选中/底部按钮/折叠弹层
+ * 会自动跟着变，不需要为暗色单独写一套样式规则（那样必然漏状态、必然打架）。
+ *
+ * 两个对比度处理（都在对应 token 里）：
+ *   1) 强调色当细线/图标：直接读 Element 的 dark-3 档（比主色深一档），
+ *      在浅色 pill 上对比足够；暗底则是主色本体，由 Element 色阶保证可读。
+ *   2) 底部按钮 hover 面更亮(#323732)，静音色 #828a84 掉到 3.42:1
+ *      → 单独把按钮文字提到 secondary(#a6aea8, 5.35:1)。
+ *
+ * 【亮暗双主题 · 遵守「同一系统延用相同配色」】
+ * 亮/暗两套都从同一组中性 token 派生，强调色始终跟随全站主色。
+ * 规则只有一份，切主题靠换变量 —— 详见上面的双主题说明。
+ * ========================================================================== */
+
+:root {
+  /* --- 亮色主题 token：唯一真源。popup 子菜单被 teleport 到 body，拿不到
+         aside 上的局部变量，所以这组定义挂在 :root，两边都能读到。
+         亮色下侧栏是「比内容区更亮」的白卡片，靠外留白 + 发丝线分层，
+         这正是用户要的「不跟着例图刷成深色背景」。 --- */
+  --cy-sidebar-surface: #ffffff;         /* 卡片面 */
+  --cy-sidebar-surface-raised: #f2f3f0;  /* hover / 选中 pill：比白低一档 */
+  --cy-sidebar-surface-strong: #e6e8e3;  /* 底部按钮 hover：再低一档，让「可点」有反馈 */
+  --cy-sidebar-ink: #171717;             /* 正文，白底 16.5:1 */
+  --cy-sidebar-ink-secondary: #525252;   /* 次要文字，7.4:1 */
+  --cy-sidebar-ink-muted: #737373;       /* 静音文字，4.7:1 */
+  --cy-sidebar-line: rgba(23, 23, 23, 0.08); /* 发丝线：正文色 8% */
+  --cy-sidebar-popup-shadow: rgba(23, 23, 23, 0.1); /* 弹层投影：亮色用正文色低透明 */
+  /* 品牌方块的色块填充：按用户要求用约定好的荧光绿，与登录页品牌、
+     首页「平均利润率」绿底块是同一支色。⚠️ 不写死色值、不新造色板：
+     读 accent-theme.scss 的 --neon；它在 :root 唯一定义、html.dark 不覆盖，
+     所以亮/暗两套主题下颜色恒定，不会像 --neon-ink 那样在亮色下被压深。 */
+  --cy-sidebar-accent: var(--neon, #b4ff39);
+  /* 细线/图标：用主色的深一档（Element dark-2），在浅色 pill 上对比足够；
+     Element 原生色阶在暗色下会自动调亮，无需手写两套。 */
+  --cy-sidebar-accent-ink: var(--el-color-primary-dark-2, #337ecc);
+  /* 绿底上的图形/文字：纯黑。荧光绿本体太亮，白图对比度只有约 1.21:1，
+     沿用项目「荧光绿底一律配纯黑」的约定（同 .neon-block / .neon-btn）。 */
+  --cy-sidebar-on-accent: var(--neon-on, #000000);
+  --cy-sidebar-row-h: 40px;              /* 4px 网格；后台菜单比模板默认 56px 更紧凑 */
+  --cy-sidebar-radius: 10px;
+  /* 圆角不再自己写死，改读卡片外壳的共享 token：用户要求「页面卡圆角与
+     导航栏保持一致」，这样以后调一次 --cy-card-radius 两张卡一起变，
+     不会出现侧栏 16px、页面卡还是旧值的拼盘感。兜底值保证本文件被单独
+     引入时（如局部预览）也不会塌成直角。 */
+  --cy-sidebar-card-radius: var(--cy-card-radius, 16px);
+  --cy-sidebar-dur: 160ms;
+  --cy-sidebar-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* 登录页那套自研品牌标记（四角星 + 地平线）延到侧栏，纯几何、不依赖图片。
+     用 mask 而不是 background-image，是为了让颜色跟随 --cy-sidebar-on-accent。
+     ⚠️ SVG 里 path 写死的 %23fff 不影响显示：mask 只取图形的 alpha 通道，
+     实际颜色完全由 ::after 的 background-color 决定（现在是纯黑）。
+     所以别去改 data-uri 里的颜色，改了也不会生效。 */
+  --cy-sidebar-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M12 1.6c.7 5.6 5 9.9 10.4 10.4-5.4.5-9.7 4.8-10.4 10.4-.7-5.6-5-9.9-10.4-10.4C7 11.5 11.3 7.2 12 1.6Z'/%3E%3Cpath stroke='%23fff' stroke-width='2' stroke-linecap='round' d='M3.5 21.4h17'/%3E%3C/svg%3E");
+}
+
+/* ---------------------------------------------------------------------------
+ * 暗色主题 token —— 只换值，不换规则。
+ * 这一块必须挂在 html.dark 而不是 .cy-sidebar-card 上：折叠弹层被 teleport
+ * 到 body，拿不到 aside 的局部变量，但能继承 html.dark 的这组值。
+ * 亮度参照 card-shell.scss 的暗色内容卡(#1b1e1c)，三张卡在暗色下同一套面。
+ * ------------------------------------------------------------------------- */
+html.dark {
+  --cy-sidebar-surface: #1b1e1c;         /* 与暗色内容卡同色，靠发丝线+外留白分层 */
+  --cy-sidebar-surface-raised: #262a27;  /* hover/选中 pill：比卡片面亮一档 */
+  --cy-sidebar-surface-strong: #323732;  /* 底部按钮 hover：再亮一档 */
+  --cy-sidebar-ink: #edefe9;             /* 正文，14.5:1 */
+  --cy-sidebar-ink-secondary: #a6aea8;   /* 次要文字，7.4:1 */
+  --cy-sidebar-ink-muted: #828a84;       /* 静音文字，4.7:1（仅用于箭头/图标） */
+  --cy-sidebar-line: rgba(237, 239, 233, 0.1);
+
+  /* 暗色下强调色当细线/图标：Element 原生色阶在 html.dark 下会自动把主色
+     调到亮蓝（--el-color-primary-light-3 等），这里 :root 绑定的 dark-2 会
+     跟随变化。品牌方块的荧光绿 / 纯黑图形是恒定值，不需要在这里覆盖；
+     也【不要】在 html.dark 覆盖 --neon，否则亮暗两套主题的绿就不一致了。 */
+
+  /* 底部按钮文字：亮色用静音灰没问题，暗色下 pill 面更亮(#323732)，
+     静音色掉到 3.42:1，这里单独提到 secondary(5.35:1)。 */
+  --cy-sidebar-fold-ink: #a6aea8;
+}
+
+/* 亮色下底部按钮文字仍是静音色，单独抽成 token 便于暗色覆盖。
+   放在 :root 是为了和上面 html.dark 形成同名变量的明暗一对。 */
+:root {
+  --cy-sidebar-fold-ink: #737373;
+}
+
+/* 菜单变量重映射抽成 mixin：侧栏容器和折叠弹层要用同一组值。
+   弹层被 teleport 到 body，读不到 aside 上声明的变量（会退回 :root 的
+   html:not(.dark) #ddd 浅灰字、亮色主色 hover），所以必须在它自己的根节点
+   上再声明一遍。两处共用一份定义，改间距/颜色不会漏掉其中一边。 */
+@mixin cy-sidebar-menu-vars {
+  --el-menu-bg-color: var(--cy-sidebar-surface);
+  --el-menu-text-color: var(--cy-sidebar-ink-secondary);
+  --el-menu-hover-text-color: var(--cy-sidebar-ink);
+  --el-menu-active-color: var(--cy-sidebar-ink); /* 选中文字用正文色，不用主色 */
+  --el-menu-hover-bg-color: var(--cy-sidebar-surface-raised); /* 中性 pill */
+  --el-menu-border-color: transparent;
+  --el-menu-item-height: var(--cy-sidebar-row-h);
+  --el-menu-sub-item-height: var(--cy-sidebar-row-h); /* 二级行不再比一级矮 6px */
+  --el-menu-item-font-size: 14px;
+  --el-menu-base-level-padding: 16px;
+  --el-menu-level-padding: 16px;  /* 二级菜单缩进，交给变量管，别硬写 padding */
+  --el-menu-icon-width: 20px;
+}
+
+/* ---------------------------------------------------------------------------
+ * 1. 卡片容器
+ * ------------------------------------------------------------------------- */
+.layout .layout-aside.cy-sidebar-card {
+  /* 变量就近重映射：Element 自带规则 + 项目里两处 !important 规则会自动取到这里 */
+  @include cy-sidebar-menu-vars;
+
+  /* 悬浮卡片：只靠外留白 + 圆角 + 发丝线，不加渐变、发光、彩色阴影。
+     ⚠️ 2026-11-22 晚：外框留白改读 card-shell.scss 的 --cy-card-inset(10px)，
+        与右侧纵向栈四边完全一致。原来写死 12px 0 12px 12px，而右列距视口
+        是 10px，两边差 2px；切换菜单时侧栏与右列的呼吸感不同步。兜底 10px
+        保证本文件被单独引入（如局部预览）也不会塌回旧值。 */
+  margin: var(--cy-card-inset, 10px) 0 var(--cy-card-inset, 10px)
+    var(--cy-card-inset, 10px);
+  border: 1px solid var(--cy-sidebar-line);
+  border-right: 1px solid var(--cy-sidebar-line); /* 压掉 common.scss 里 .dark 的右边框 */
+  border-radius: var(--cy-sidebar-card-radius);
+  background-color: var(--cy-sidebar-surface);
+  box-shadow: none;
+  /* flex 子项默认 min-width:auto（不小于最小内容宽度）。折叠过渡的那一瞬间，
+     菜单若还没来得及加上 el-menu--collapse，一长串 nowrap 菜单项会把侧栏
+     顶到 140px 以上再缩回 64px，出现一次可见的抖动。这里允许它正常收缩。 */
+  min-width: 0;
+
+  /* 三段式纵向排布：品牌区固定高 / 菜单 flex 撑满并可滚 / 底部条固定高。
+     不用 common.scss 里那个 height: calc(100% - 48px) —— 品牌区改 64px 后
+     那个 48 就会算错，而 flex + min-height:0 不会因为头部高度变化而溢出。 */
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------------------------------------------------------------------
+ * 2. 顶部品牌区（复用 HeaderTitle 的 DOM，用伪元素补品牌方块，不改共用组件）
+ *    例图是纯色圆角小方块 + 文字；这里方块填荧光绿（用户 2026-11-22 指定），
+ *    里面放「宸曜星屿」的纯黑四角星标记 —— 让侧栏有本系统自己的脸。
+ * ------------------------------------------------------------------------- */
+.layout-aside.cy-sidebar-card .layout-header-title {
+  position: relative;
+  flex-shrink: 0;
+  height: 64px;
+  line-height: 64px;
+  padding: 0 16px 0 56px;  /* 左侧给 28px 方块 + 12px 间隙留位 */
+  background: transparent;
+  color: var(--cy-sidebar-ink);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layout-aside.cy-sidebar-card .layout-header-title > div {
+  /* 模板给 LayoutSideMenu 的标题写死了 text-white（原本配深灰侧栏）。
+     侧栏换成浅色后白字会完全消失，这里必须显式把文字拉回深色。 */
+  color: var(--cy-sidebar-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layout-aside.cy-sidebar-card .layout-header-title::before {
+  content: "";
+  position: absolute;
+  left: 16px;
+  top: 18px;               /* (64 - 28) / 2 */
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;      /* 嵌套圆角：内 8 < 外 16 */
+  background-color: var(--cy-sidebar-accent); /* = --neon 荧光绿，见 :root */
+}
+
+.layout-aside.cy-sidebar-card .layout-header-title::after {
+  content: "";
+  position: absolute;
+  left: 21px;              /* 方块内居中：(28 - 18) / 2 + 16 */
+  top: 23px;               /* (64 - 18) / 2 */
+  width: 18px;
+  height: 18px;
+  background-color: var(--cy-sidebar-on-accent); /* = --neon-on 纯黑，绿底可读 */
+  -webkit-mask: var(--cy-sidebar-mark) no-repeat center / contain;
+  mask: var(--cy-sidebar-mark) no-repeat center / contain;
+}
+
+/* 折叠态只留品牌方块。VITE_SYSTEM_TITLE_SIMPLE 配的是 ⭐ emoji，
+   折叠时直接把文字整块隐掉，避免 emoji 当图标（也避免文字挤在 64px 里换行）。 */
+.layout-aside.cy-sidebar-card.fold .layout-header-title { padding-left: 0; }
+.layout-aside.cy-sidebar-card.fold .layout-header-title > div { visibility: hidden; }
+.layout-aside.cy-sidebar-card.fold .layout-header-title::before { left: 18px; } /* (64-28)/2 */
+.layout-aside.cy-sidebar-card.fold .layout-header-title::after  { left: 23px; } /* (64-18)/2 */
+
+/* ---------------------------------------------------------------------------
+ * 3. 菜单容器与行
+ * ------------------------------------------------------------------------- */
+/* 多带一级 .layout：common.scss 的 scoped 版 `.layout-aside-menu.sideMenu[data-v]`
+   是 3 个类/属性的优先级，与本文件三类名选择器打平；生产构建里组件 CSS 通常
+   后注入，打平时 scoped 会赢，height:calc(100% - 48px) 就又回来了。
+   这里加到 4 个类，稳定压过它，不靠文件顺序。 */
+.layout .layout-aside.cy-sidebar-card .layout-aside-menu {
+  flex: 1 1 auto;
+  min-height: 0;           /* flex 子项不写这个，overflow-y:auto 会失效 */
+  height: auto;            /* 覆盖 common.scss 的 calc(100% - 48px) */
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* ⚠️ 必须是「直子级」：Element 展开的每一组二级菜单也是 <ul class="el-menu el-menu--inline">，
+   用后代选择器会把根菜单的 padding / 背景一起套到每一组子菜单上，表现为
+   子菜单上下凭空多出 20px 空白、且整组再缩进 10px。只给根菜单留白。 */
+.layout .layout-aside.cy-sidebar-card > .el-menu {
+  border-right: none;
+  background-color: var(--cy-sidebar-surface);
+  padding: 8px 10px 12px;  /* 让 pill 左右不贴卡片边，例图就是这个留白 */
+  /* flex / min-height / overflow 由上面 `.layout-aside-menu` 那条管，两者是同一个元素 */
+}
+
+.layout-aside.cy-sidebar-card .el-menu-item,
+.layout-aside.cy-sidebar-card .el-sub-menu__title {
+  position: relative;       /* 选中竖条要绝对定位，Element 不保证有 relative */
+  height: var(--cy-sidebar-row-h);
+  line-height: var(--cy-sidebar-row-h);
+  margin: 2px 0;            /* 行间距 4px（上下各 2） */
+  border-radius: var(--cy-sidebar-radius);
+  border-bottom: none;      /* 压掉 horizontal 模式带过来的 2px 底边 */
+  color: var(--cy-sidebar-ink-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  /* 只过渡颜色和背景，不碰 width/height/margin —— 折叠宽度由布局层统一动画，
+     这里再插一脚会出现菜单行抖动。也不要 transition: all。 */
+  transition:
+    background-color var(--cy-sidebar-dur) var(--cy-sidebar-ease),
+    color var(--cy-sidebar-dur) var(--cy-sidebar-ease),
+    outline-color var(--cy-sidebar-dur) var(--cy-sidebar-ease);
+}
+
+/* 图标统一 16px、固定 18px 宽、间距 10px，保证所有行的文字起点在同一列。
+   项目里的业务图标是 CSS mask（background-color: currentColor），
+   字体图标靠 color: inherit，两种方案都能自动跟随行文字颜色。 */
+.layout-aside.cy-sidebar-card .menuItem-ew-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 16px;
+  margin-right: 10px;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.layout-aside.cy-sidebar-card .el-sub-menu__icon-arrow {
+  color: var(--cy-sidebar-ink-muted);
+  font-size: 12px;
+}
+
+/* 子菜单容器不吃底色，也不吃根菜单的 padding，否则展开后会是一整块
+   与 pill 打架的色块，还会凭空多出上下 20px 空白。 */
+.layout .layout-aside.cy-sidebar-card .el-menu--inline {
+  padding: 0;
+  border-right: none;
+  background-color: transparent;
+}
+
+/* 子项文字起点与一级行对齐。
+   一级行：根菜单左 padding 10 + base 16 + 图标 18 + 间距 10 = 54px。
+   Element 自己算的是 calc(base + level*level-padding)，level=1 时只有 32px，
+   比父级文字还靠左 22px，读起来像「反向缩进」。这里改成按层级递增，
+   --el-menu-level 是 Element 用行内样式写在每层 <ul> 上的，会继承给 li。
+   优先级要到 5 个类，才压得过 Element 那条
+   `.el-menu--vertical:not(...):not(...) .el-menu-item` 的 4 个类。 */
+.layout .layout-aside.cy-sidebar-card .el-menu--inline .el-menu-item,
+.layout .layout-aside.cy-sidebar-card .el-menu--inline .el-sub-menu__title {
+  padding-left: calc(26px + var(--el-menu-level, 1) * 28px);
+}
+
+/* ---------------------------------------------------------------------------
+ * 4. 状态清单：hover / focus-visible / disabled / selected 全都要有
+ *    （避免「只做了默认态」的典型拼盘问题；键盘用户必须看得见焦点）
+ * ------------------------------------------------------------------------- */
+.layout-aside.cy-sidebar-card .el-menu-item:not(.is-active):hover,
+.layout-aside.cy-sidebar-card .el-sub-menu__title:hover {
+  background-color: var(--cy-sidebar-surface-raised);
+  color: var(--cy-sidebar-ink);
+}
+
+.layout-aside.cy-sidebar-card .el-menu-item:focus-visible,
+.layout-aside.cy-sidebar-card .el-sub-menu__title:focus-visible,
+.layout-aside.cy-sidebar-card .cy-sidebar-card__fold:focus-visible {
+  outline: 2px solid var(--cy-sidebar-accent-ink);
+  outline-offset: -2px;
+  background-color: var(--cy-sidebar-surface-raised);
+  color: var(--cy-sidebar-ink);
+}
+
+.layout-aside.cy-sidebar-card .el-menu-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: transparent !important;
+}
+
+/* 选中项：中性 pill + 左边缘竖条 + 字重 600。
+   竖条是「形状」而不是纯颜色，配合字重一起表意，不靠颜色单独区分状态。 */
+.layout-aside.cy-sidebar-card .el-menu-item.is-active,
+.layout-aside.cy-sidebar-card .el-sub-menu.is-active:not(.is-opened) {
+  background-color: var(--cy-sidebar-surface-raised);
+  color: var(--cy-sidebar-ink);
+  font-weight: 600;
+}
+
+/* element-theme.scss 把 .el-sub-menu.is-active:not(.is-opened) 整行染成主色，
+   这里收回成透明，只让真正命中的那一行高亮 */
+.layout-aside.cy-sidebar-card .el-sub-menu.is-active:not(.is-opened) > .el-sub-menu__title {
+  background-color: transparent;
+  color: var(--cy-sidebar-ink-secondary);
+}
+
+.layout-aside.cy-sidebar-card .el-menu-item.is-active::before,
+.layout-aside.cy-sidebar-card .el-sub-menu.is-active > .el-sub-menu__title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 0 3px 3px 0;
+  /* 竖条画在浅色 pill 上，用压深一档的强调色；直接用主色在浅底上对比不足 */
+  background-color: var(--cy-sidebar-accent-ink);
+}
+
+/* Element 有 .el-menu-item.is-active i { color: inherit }，
+   这里把选中图标单独点成强调色；未选中图标仍跟随次要文字色。 */
+.layout-aside.cy-sidebar-card .el-menu-item.is-active .menuItem-ew-icon,
+.layout-aside.cy-sidebar-card .el-sub-menu.is-active > .el-sub-menu__title .menuItem-ew-icon {
+  color: var(--cy-sidebar-accent-ink);
+}
+
+/* ---------------------------------------------------------------------------
+ * 5. 底部收口条
+ *    例图底部是一条灰色圆角横条（其实是骨架屏占位）。这里不给纯装饰条，
+ *    改成真正有用的「折叠/展开菜单」按钮：形状照例图，但点得动、有焦点态、
+ *    有 aria-label，符合「每个元素都要挣得自己的位置」。
+ *    顶栏那个 SidebarFolder 保留不动（跨布局共用），两者调的是同一个 store。
+ * ------------------------------------------------------------------------- */
+.layout-aside.cy-sidebar-card .cy-sidebar-card__footer {
+  flex-shrink: 0;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--cy-sidebar-line);
+}
+
+.layout-aside.cy-sidebar-card .cy-sidebar-card__fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--cy-sidebar-radius);
+  background-color: var(--cy-sidebar-surface-raised);
+  color: var(--cy-sidebar-fold-ink);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--cy-sidebar-dur) var(--cy-sidebar-ease),
+    color var(--cy-sidebar-dur) var(--cy-sidebar-ease);
+}
+
+.layout-aside.cy-sidebar-card .cy-sidebar-card__fold:hover {
+  background-color: var(--cy-sidebar-surface-strong);
+  color: var(--cy-sidebar-ink);
+}
+
+.layout-aside.cy-sidebar-card.fold .cy-sidebar-card__footer { padding: 10px 12px 14px; }
+.layout-aside.cy-sidebar-card.fold .cy-sidebar-card__fold { justify-content: center; padding: 0; }
+
+/* 折叠态另有三个坑，一起在这里收掉：
+   1) Element 的 .el-menu--collapse 宽度按「图标宽 + 左右 base padding」算死，
+      在 64px 的 aside 里会偏窄且靠左，所以改成撑满并收紧左右 padding；
+   2) 项目菜单图标是 <i class="iconfont ...">，不是 Element 的 .el-icon，
+      折叠态 CSS 里那条图标居中规则选不中它，得自己让行内容居中；
+   3) 竖向菜单项的 padding-left 是 calc(base + level*level-padding)，
+      折叠后仍会残留缩进，用 !important 压掉（Element 自身也在用 !important）。 */
+.layout-aside.cy-sidebar-card.fold .el-menu--collapse {
+  width: 100%;
+  padding: 8px 6px 12px;
+}
+
+.layout-aside.cy-sidebar-card.fold .el-menu--collapse > .el-menu-item,
+.layout-aside.cy-sidebar-card.fold .el-menu--collapse > .el-sub-menu > .el-sub-menu__title {
+  justify-content: center;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+.layout-aside.cy-sidebar-card.fold .menuItem-ew-icon {
+  margin-right: 0;
+}
+
+/* ---------------------------------------------------------------------------
+ * 6. 压住 dark.scss / scoped 的硬编码颜色
+ *    dark.scss 里有几条直接写 color / background-color（is-active 还带
+ *    !important），作用域是 html.dark 全局。它们本身不算错 —— 但值来自
+ *    Element 的全局暗色 token，不是我们侧栏自己的 token。这里用更高特异性
+ *    把它们替换成 --cy-sidebar-* 的当前值：亮色下取亮色那套（白底深字），
+ *    暗色下自动取上面 html.dark 那套（深底浅字）。一组规则覆盖两主题。
+ *
+ *    另外 common.scss / Menu/Index.vue 的 scoped 样式里有 `.layout-aside.dark`
+ *    和 `.menu.dark` 会把背景刷成 --el-bg-color-overlay。带 data-v 属性选择器
+ *    后优先级与我这边打平，靠引入顺序取胜不稳，所以下面用 `.cy-sidebar-card.dark`
+ *    / `.menu.dark` 再加一级类把它压实 —— 这样取到的仍是我们自己的 surface。
+ * ------------------------------------------------------------------------- */
+.layout .layout-aside.cy-sidebar-card.dark,
+.layout-aside.cy-sidebar-card .el-menu.menu.dark {
+  background-color: var(--cy-sidebar-surface);
+  border-right: 1px solid var(--cy-sidebar-line);
+}
+
+html.dark .layout-aside.cy-sidebar-card .el-menu-item,
+html.dark .layout-aside.cy-sidebar-card .el-sub-menu .el-sub-menu__title,
+html.dark .layout-aside.cy-sidebar-card .el-menu--horizontal .el-menu .el-menu-item {
+  color: var(--cy-sidebar-ink-secondary);
+}
+
+html.dark .layout-aside.cy-sidebar-card .el-menu-item:hover,
+html.dark .layout-aside.cy-sidebar-card .el-sub-menu .el-sub-menu__title:hover {
+  color: var(--cy-sidebar-ink);
+  background-color: var(--cy-sidebar-surface-raised);
+}
+
+html.dark .layout-aside.cy-sidebar-card .el-menu-item.is-active,
+html.dark .layout-aside.cy-sidebar-card .el-sub-menu.is-active:not(.is-opened) {
+  color: var(--cy-sidebar-ink) !important;
+  background-color: var(--cy-sidebar-surface-raised) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * 7. 折叠后弹出的子菜单（唯一不挂在 .cy-sidebar-card 下的一组）
+ *    el-menu 的 popup 被 teleport 到 body，容器选择器够不着。Element 会把
+ *    popperClass 同时加在 popper 根节点和内部 .el-menu--popup-container 上，
+ *    LayoutSideMenu 传入的 `cy-sidebar-popup` 就是这里的作用域。
+ *    ⚠️ 不用裸的 .el-menu--popup：本项目的 Menu 组件被 4 种布局共用，写全局
+ *    会把顶栏横向菜单、经典布局在暗色模式下的弹层一起刷成白底，属于回归。
+ *    注意 --cy-sidebar-* token 定义在 :root，所以弹层照样能读到；
+ *    --el-menu-* 则必须在这里重新声明一遍（见上面的 mixin 注释）。
+ * ------------------------------------------------------------------------- */
+.cy-sidebar-popup {
+  @include cy-sidebar-menu-vars;
+}
+
+/* element-theme.scss 写 `.el-menu--popup-container { background: --el-menu-bg-color }`，
+   dark.scss 又用 `html.dark .el-menu--popup-container` 刷成深墨。后者是
+   (0,2,1)，所以暗色那条必须多带一级类才压得住，不能只靠引入顺序。 */
+.cy-sidebar-popup.el-menu--popup-container,
+html.dark .cy-sidebar-popup.el-menu--popup-container {
+  background-color: var(--cy-sidebar-surface);
+}
+
+.cy-sidebar-popup .el-menu--popup {
+  padding: 6px;
+  border: 1px solid var(--cy-sidebar-line);
+  border-radius: 12px;
+  background-color: var(--cy-sidebar-surface);
+  /* 中性投影，不是发光/彩色阴影；只为了让悬浮弹层与内容区拉开层次。
+     收成 token：暗色画布上浅色投影会完全看不见，需换更深的半透明黑。 */
+  box-shadow: 0 8px 24px var(--cy-sidebar-popup-shadow);
+}
+
+html.dark .cy-sidebar-popup .el-menu--popup {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.cy-sidebar-popup .el-menu--popup .el-menu-item,
+.cy-sidebar-popup .el-menu--popup .el-sub-menu__title {
+  margin: 2px 0;
+  border-radius: var(--cy-sidebar-radius);
+  color: var(--cy-sidebar-ink-secondary);
+  transition:
+    background-color var(--cy-sidebar-dur) var(--cy-sidebar-ease),
+    color var(--cy-sidebar-dur) var(--cy-sidebar-ease);
+}
+
+.cy-sidebar-popup .el-menu--popup .el-menu-item:hover,
+.cy-sidebar-popup .el-menu--popup .el-sub-menu__title:hover,
+.cy-sidebar-popup .el-menu--popup .el-menu-item.is-active {
+  color: var(--cy-sidebar-ink);
+  background-color: var(--cy-sidebar-surface-raised);
+}
+
+.cy-sidebar-popup .el-menu--popup .el-menu-item:focus-visible,
+.cy-sidebar-popup .el-menu--popup .el-sub-menu__title:focus-visible {
+  outline: 2px solid var(--cy-sidebar-accent-ink);
+  outline-offset: -2px;
+}
+
+/* dark.scss 对 html.dark 下的 is-active 用了 !important，这里必须同级
+   !important + 更高特异性，否则折叠弹层会冒出一条不属于本侧栏 token 的
+   全局深墨高亮（亮色主题下是白底深块，暗色主题下与之相反）。 */
+html.dark .cy-sidebar-popup .el-menu--popup .el-menu-item,
+html.dark .cy-sidebar-popup .el-menu--popup .el-sub-menu__title {
+  color: var(--cy-sidebar-ink-secondary);
+}
+
+html.dark .cy-sidebar-popup .el-menu--popup .el-menu-item.is-active {
+  color: var(--cy-sidebar-ink) !important;
+  background-color: var(--cy-sidebar-surface-raised) !important;
+}
+
+/* ---------------------------------------------------------------------------
+ * 8. 无障碍：尊重系统「减少动态效果」
+ * ------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .layout-aside.cy-sidebar-card .el-menu-item,
+  .layout-aside.cy-sidebar-card .el-sub-menu__title,
+  .layout-aside.cy-sidebar-card .cy-sidebar-card__fold,
+  .cy-sidebar-popup .el-menu--popup .el-menu-item,
+  .cy-sidebar-popup .el-menu--popup .el-sub-menu__title {
+    transition: none;
+  }
+}
+
+

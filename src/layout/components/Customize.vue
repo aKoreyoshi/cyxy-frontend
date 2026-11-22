@@ -61,11 +61,8 @@
         </div>
       </div>
 
-      <!-- 主题色 -->
-      <div class="mt-6">
-        <RhTitle title="主题色" />
-        <ThemeColorPicker />
-      </div>
+      <!-- 主题色选择器已移除（2026-11-22 架构重构）：主题只有亮/暗两套，
+           全局主色固定为 Element 原生蓝，荧光绿改为按需引用的 .neon-* 类。 -->
 
       <!-- 界面显示 -->
       <div class="mt-6">
@@ -97,7 +94,6 @@ import { ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useLayout } from "@/hooks/useLayout.js";
 import { clearStorageAndCookies } from "@/utils/index.js";
-import ThemeColorPicker from "./ThemeColorPicker.vue";
 
 const { layoutType, isDark, isGray, headerToolHoverClasses } = useLayout();
 const drawerVisible = ref(false);

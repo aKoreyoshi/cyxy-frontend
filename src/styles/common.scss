@@ -2,8 +2,8 @@
 // 是在需要hack的情况下），就应该在这个文件内统一管理，并使其生效。
 
 #nprogress .bar {
-  // background-color: var(--el-color-primary-light-3);
-  background-color: #409eff;
+  // 页面顶部加载进度条：纯色块、上面没有文字，直接跟随全局主色（原生蓝）。
+  background-color: var(--el-color-primary, #409eff);
 }
 
 html.gray {
@@ -13,6 +13,12 @@ html.gray {
 .table-auto-fill {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 138px); // 138px = header高度 + historyTabs高度 + 内容区域上下margin + 内容区域内部上下pading
+  // 138px = header高度(48) + historyTabs高度(42) + 内容区上下padding(24) + wrapper上下padding(24)。
+  // ⚠️ 这四个数是「贴边布局」(另外三种布局) 的基准，一个都不能改：改了它们的
+  //    列表页表格会溢出或留白。
+  // 三卡布局 (.cy-card-shell) 已删掉历史标签、又多了顶栏卡与外框，高度公式不同，
+  // 由 card-shell.scss 里一条更高特异性的规则单独覆盖；那条规则不依赖本文件的变量。
+  // 这里保留兜底 0px 纯为兼容旧代码，其它三种布局算出来仍是 100vh - 138px。
+  height: calc(100vh - 138px - var(--cy-shell-frame-loss, 0px));
   overflow-y: auto;
 }

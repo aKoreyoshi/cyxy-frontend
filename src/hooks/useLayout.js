@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { useDark } from "@vueuse/core";
 import { debounce } from "lodash-es";
-import { TinyColor } from "@ctrl/tinycolor";
+// TinyColor 移除：主题色选择器已删，不再需要运行时计算 9 档色阶写进 html。
 import { useLayoutStore } from "@/stores/layout.js";
 import { useUserStore } from "@/stores/user.js";
 import { addClass, removeClass, arr2tree } from "@/utils/index.js";
@@ -19,17 +19,15 @@ const contentAreaLoadingSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 export function useLayout() {
   const layoutStore = useLayoutStore();
   const userStore = useUserStore();
-  const isDark = useDark({ disableTransition: false });
+  // 亮/暗双主题：主题只有这两套，正文色由 Element dark mode 的
+  // --el-text-color-* 自动翻转（亮底深字 / 暗底浅字），无需任何额外逻辑。
+  // 用 initialValue 而不是写死：useDark 用 localStorage 记忆用户选择，
+  // initialValue 只在「从未选过」时生效——新用户进来是浅色，老用户的偏好保留。
+  // ⚠️ 本地已存过 dark 的浏览器不会自动变浅，需手动切一次或清 vueuse-color-scheme。
+  const isDark = useDark({ disableTransition: false, initialValue: "light" });
 
   const {
     headerMenuActiveIdx,
-    colorPrimaryBg,
-    colorPrimaryLight2,
-    colorPrimaryLight4,
-    colorPrimaryLight5,
-    colorPrimaryLight7,
-    colorPrimaryLight9,
-    colorPrimaryDark2,
     layoutType,
     menuFold,
     isGray,
@@ -105,59 +103,9 @@ export function useLayout() {
     });
   }, 150);
 
-  /**
-   * 计算主题色配套色值
-   * @param {string} themeColor 主题色
-   */
-  const calcThemeColor = themeColor => {
-    const colorInst = new TinyColor(themeColor);
-
-    // 暗色模式下的颜色混合
-    const darken = (color, amount = 20) => color.mix("#141414", amount).toHexString();
-
-    let colors = {};
-    if (isDark.value) {
-      colors = {
-        light2: darken(colorInst, 20),
-        light4: darken(colorInst, 40),
-        light5: darken(colorInst, 50),
-        light7: darken(colorInst, 70),
-        light9: darken(colorInst, 90),
-      };
-    } else {
-      colors = {
-        light2: colorInst.tint(20).toHexString(),
-        light4: colorInst.tint(40).toHexString(),
-        light5: colorInst.tint(50).toHexString(),
-        light7: colorInst.tint(70).toHexString(),
-        light9: colorInst.tint(90).toHexString(),
-      };
-    }
-
-    layoutStore.$patch(state => {
-      state.colorPrimaryBg = themeColor;
-      state.colorPrimaryLight2 = colors.light2;
-      state.colorPrimaryLight4 = colors.light4;
-      state.colorPrimaryLight5 = colors.light5;
-      state.colorPrimaryLight7 = colors.light7;
-      state.colorPrimaryLight9 = colors.light9;
-      state.colorPrimaryDark2 = darken(colorInst, 20);
-    });
-  };
-
-  /**
-   * 设置 Element Plus 主题色 CSS 变量
-   */
-  const setElementUIThemeColor = () => {
-    const el = document.documentElement;
-    el.style.setProperty("--el-color-primary", colorPrimaryBg.value);
-    el.style.setProperty("--el-color-primary-dark-2", colorPrimaryDark2.value);
-    el.style.setProperty("--el-color-primary-light-3", colorPrimaryLight2.value);
-    el.style.setProperty("--el-color-primary-light-4", colorPrimaryLight4.value);
-    el.style.setProperty("--el-color-primary-light-5", colorPrimaryLight5.value);
-    el.style.setProperty("--el-color-primary-light-7", colorPrimaryLight7.value);
-    el.style.setProperty("--el-color-primary-light-9", colorPrimaryLight9.value);
-  };
+  // ⚠️ 已移除 calcThemeColor / setElementUIThemeColor：
+  // 主题色选择器删掉后，全局主色固定为 element-theme.scss 里的 Element 原生蓝，
+  // 不再有运行时写 html 内联变量覆盖一切的逻辑。亮/暗切换只翻 --el-text-color-*。
 
   return {
     // Store
@@ -174,14 +122,6 @@ export function useLayout() {
     isNavigating,
     menuFilterDialogVisible,
     headerMenuActiveIdx,
-    // 主题色
-    colorPrimaryBg,
-    colorPrimaryLight2,
-    colorPrimaryLight4,
-    colorPrimaryLight5,
-    colorPrimaryLight7,
-    colorPrimaryLight9,
-    colorPrimaryDark2,
     // 计算属性
     wrapExtraClass,
     headerToolHoverClasses,
@@ -190,8 +130,6 @@ export function useLayout() {
     getAllMenu,
     toggleGray,
     toggleMenuFold,
-    calcThemeColor,
-    setElementUIThemeColor,
     // Loading 配置
     contentAreaLoadingText,
     contentAreaLoadingSvg,

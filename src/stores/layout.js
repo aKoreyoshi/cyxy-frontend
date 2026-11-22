@@ -16,13 +16,8 @@ export const useLayoutStore = defineStore("layout", {
     isNavigating: false, // 是否处于导航跳转过程中
     wrapperType: "", // 业务区域包裹类型 flowPage（不设置高度，遵循默认文档流，适合展示业务）、fullPage（高度固定100%，适合添加/编辑业务）、''（默认，最小高度100%，溢出后自动撑开，适合大部分业务）
     menuFilterDialogVisible: false, // 搜索菜单弹框是否显示
-    colorPrimaryBg: "#427bff", // parimary 背景色
-    colorPrimaryLight2: "", // parimary hover 背景色
-    colorPrimaryLight9: "", // default hover 背景色
-    colorPrimaryLight7: "", // default hover 边框色
-    colorPrimaryLight4: "", // el-button link primary hover色
-    colorPrimaryLight5: "", // parimary disabled 背景色
-    colorPrimaryDark2: "", // parimary active 背景色
+    // 主题色相关字段已移除（2026-11-22 架构重构）：主题只有亮/暗两套，
+    // 全局主色固定为 element-theme.scss 里的 Element 原生蓝，荧光绿改按需类。
   }),
   actions: {
     // 设计布局类型
@@ -30,31 +25,8 @@ export const useLayoutStore = defineStore("layout", {
       this.layoutType = data;
       this.menuFold = false;
     },
-    // 重置主题色
-    resetColors() {
-      this.colorPrimaryBg = "#427bff";
-      this.colorPrimaryLight2 = "";
-      this.colorPrimaryDark2 = "";
-      this.colorPrimaryLight9 = "";
-      this.colorPrimaryLight7 = "";
-      this.colorPrimaryLight4 = "";
-      this.colorPrimaryLight5 = "";
-    },
   },
   persist: {
-    paths: [
-      "layoutType",
-      "headerMenuActiveIdx",
-      "menuFold",
-      "isZh",
-      "isGray",
-      "colorPrimaryBg",
-      "colorPrimaryLight2",
-      "colorPrimaryDark2",
-      "colorPrimaryLight9",
-      "colorPrimaryLight7",
-      "colorPrimaryLight4",
-      "colorPrimaryLight5",
-    ],
+    paths: ["layoutType", "headerMenuActiveIdx", "menuFold", "isZh", "isGray"],
   },
 });
