@@ -11,6 +11,7 @@ import {
   useProductDraftStore,
   PRODUCT_DRAFT_KEY,
 } from "@/stores/productDraft.js";
+import { useMailStore } from "@/stores/mail.js";
 
 // ==================== 登录 & 存储 ====================
 
@@ -47,6 +48,13 @@ export function removeAllLoginInfo() {
     console.error("[removeAllLoginInfo] clear product draft", error);
   }
   removeLocalStorage(PRODUCT_DRAFT_KEY);
+
+  // 停止邮件未读轮询并清空当前用户的未读缓存
+  try {
+    useMailStore().resetAll();
+  } catch (error) {
+    console.error("[removeAllLoginInfo] clear mail store", error);
+  }
 
   cookies.remove("Authorization");
   removeLocalStorage("user");

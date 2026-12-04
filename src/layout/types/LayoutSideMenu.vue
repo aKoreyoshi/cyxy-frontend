@@ -43,8 +43,10 @@
         <HeaderRightTools />
       </el-header>
 
-      <!-- 内容卡：只装业务内容，顶栏已经独立成上一张卡 -->
-      <el-container class="cy-card-shell__main">
+      <!-- 内容卡：只装业务内容，顶栏已经独立成上一张卡。
+           同步绑定 is-dashboard（按 route.path 驱动，而不是等异步组件挂载后 :has(.dashboard) 才突变），
+           配合 main.vue 的 out-in 淡入淡出过渡，消除首页与普通页面互切时外层大卡片突然闪现/卡顿的问题。 -->
+      <el-container class="cy-card-shell__main" :class="{ 'is-dashboard': isDashboard }">
         <el-main class="layout-main-content" :class="[isTransparent ? 'transparent' : '']">
           <div
             :class="['main-wrapper', wrapExtraClass]"
@@ -68,7 +70,11 @@ import Menu from "@/layout/components/Menu/Index.vue";
 import HeaderRightTools from "@/layout/components/HeaderRightTools.vue";
 import Breadcrumb from "@/layout/components/Breadcrumb.vue";
 import { useLayout } from "@/hooks/useLayout.js";
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
+import { useRoute } from "vue-router";
+
+const route = useRoute();
+const isDashboard = computed(() => route.path === "/home");
 
 const {
   menuFold,

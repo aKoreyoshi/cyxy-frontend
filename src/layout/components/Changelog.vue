@@ -15,7 +15,7 @@
            红点改成绝对定位的 span，完全不参与布局，既对齐又能保留未读提示。 -->
       <!-- 图标直接来自 @element-plus/icons-vue：顶栏其它工具都是这么引的，
            不必去动 iconfont.css（那套原生只有 8 个图标，新增要写 CSS mask + :before）。 -->
-      <el-icon size="20"><Bell /></el-icon>
+      <el-icon size="20"><Document /></el-icon>
       <span v-if="hasUnread" class="cl-dot" />
     </div>
   </el-tooltip>
@@ -64,7 +64,7 @@
 
 <script setup>
 import { ref } from "vue";
-import { Bell } from "@element-plus/icons-vue";
+import { Document } from "@element-plus/icons-vue";
 import { useLayout } from "@/hooks/useLayout.js";
 import { getLocalStorage, setLocalStorage } from "@/utils/index.js";
 import { CHANGELOG, CURRENT_VERSION } from "./changelog.js";

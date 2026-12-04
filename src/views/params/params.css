@@ -7,52 +7,53 @@
    - 不用渐变、发光、玻璃、图标彩色方块
    ============================================================ */
 .params-page {
-  --pg-ground: #f9fafb;
-  --pg-surface: #ffffff;
-  --pg-raised: #f5f6f8;
-  --pg-border: #e8e8e8;
-  --pg-rule: #f2f2f2;
-  --pg-control: #d1d5db;
-  --pg-text: #111111;
-  --pg-muted: #5f6368;
-  --pg-faint: #6b6b6b;
-  --pg-accent: #626aef;
-  --pg-negative: #c4242a;
-  --pg-grid: #e5e5e5;
-  --pg-radius: 8px;
+  /* 2026-12-05 全站视觉收口：融入三卡片悬浮壳体，主色对齐 Element 原生蓝 #409eff，
+     去掉外层多余的灰底套娃，圆角统一为内嵌分区 12px。 */
+  --pg-ground: transparent;
+  --pg-surface: var(--cy-card-surface, #ffffff);
+  --pg-raised: var(--el-fill-color-light, #f5f7fa);
+  --pg-border: var(--el-border-color-lighter, #ebeef5);
+  --pg-rule: var(--el-border-color-extra-light, #f2f6fc);
+  --pg-control: var(--el-border-color, #dcdfe6);
+  --pg-text: var(--el-text-color-primary, #171717);
+  --pg-muted: var(--el-text-color-secondary, #606266);
+  --pg-faint: var(--el-text-color-placeholder, #909399);
+  --pg-accent: var(--el-color-primary, #409eff);
+  --pg-negative: var(--el-color-danger, #ef4444);
+  --pg-grid: var(--el-border-color-lighter, #ebeef5);
+  --pg-radius: 12px;
   --pg-gap: 16px;
   --pg-pad: 20px;
   --pg-row: 44px;
-  /* ⬇︎ 悬停配色（可自定义）：改这 3 个 hex，参数列表全部 8 页的数据格一起变，
-     表头不受影响。想只改某一页，就在该页的作用域类里覆盖这 3 个变量。 */
-  --pg-hover-row: #f0f1fe;   /* 整行淡色：十字定位的「横」 */
-  --pg-hover-cell: #dfe1fb;  /* 鼠标所在格子加深：十字的焦点 */
-  --pg-hover-ink: #3c429f;   /* 焦点格子的文字色 */
+  /* 悬停十字定位色：统一为主蓝浅色阶 */
+  --pg-hover-row: #f0f7ff;
+  --pg-hover-cell: #d9ecff;
+  --pg-hover-ink: #2b6cb0;
   /* 尺寸收费标准专用：完整框线 */
-  --fba-grid: #d8d8d8;
+  --fba-grid: var(--el-border-color, #dcdfe6);
 }
 
 html.dark .params-page {
-  --pg-ground: #141414;
-  --pg-surface: #1c1c1c;
-  --pg-raised: #242424;
-  --pg-border: #2e2e2e;
-  --pg-rule: #262626;
-  --pg-control: #444444;
-  --pg-text: #ffffff;
-  --pg-muted: #b4b4b4;
-  --pg-faint: #949494;
-  --pg-accent: #8b91f5;
-  --pg-negative: #e5566f;
-  --pg-grid: #2b2b2b;
-  --pg-hover-row: #262a4d;
-  --pg-hover-cell: #343a78;
-  --pg-hover-ink: #c7caff;
-  --fba-grid: #3a3a3a;
+  --pg-ground: transparent;
+  --pg-surface: var(--cy-card-surface, #1b1e1c);
+  --pg-raised: var(--el-fill-color-light, #242825);
+  --pg-border: var(--el-border-color-lighter, rgba(237, 239, 233, 0.1));
+  --pg-rule: var(--el-border-color-extra-light, rgba(237, 239, 233, 0.06));
+  --pg-control: var(--el-border-color, rgba(237, 239, 233, 0.16));
+  --pg-text: var(--el-text-color-primary, #edefe9);
+  --pg-muted: var(--el-text-color-secondary, #a6aea8);
+  --pg-faint: var(--el-text-color-placeholder, #7c847e);
+  --pg-accent: var(--el-color-primary, #409eff);
+  --pg-negative: var(--el-color-danger, #f87171);
+  --pg-grid: rgba(237, 239, 233, 0.1);
+  --pg-hover-row: rgba(64, 158, 255, 0.12);
+  --pg-hover-cell: rgba(64, 158, 255, 0.24);
+  --pg-hover-ink: #8cc5ff;
+  --fba-grid: rgba(237, 239, 233, 0.16);
 }
 
 .params-page {
-  padding: 24px;
+  padding: 8px 12px 20px;
   background: var(--pg-ground);
   min-height: 100%;
   color: var(--pg-text);

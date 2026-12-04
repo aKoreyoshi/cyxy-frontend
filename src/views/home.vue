@@ -125,11 +125,131 @@
         </div>
       </article>
     </section>
+
+    <!-- ============ 第三层：工作区「未读信息」聚合卡片 ============
+         主名称为「未读信息」，内部按消息分类可展开/收起（类似导航菜单，默认收起），
+         便于后续扩展系统告警、发货异常、亚马逊站内提醒等模块；当前已接入「未读邮件」。 -->
+    <section
+      v-if="unreadGroups.length > 0"
+      class="mail-section"
+      aria-label="未读信息"
+    >
+      <article class="panel-card unread-center-card">
+        <div class="mail-card__head">
+          <div class="mail-card__title-wrap">
+            <h2 class="panel-title">未读信息</h2>
+            <span
+              class="mail-card__badge"
+              :class="totalUnreadCount > 0 ? 'neon-block' : 'mail-card__badge--zero'"
+            >
+              {{ totalUnreadCount }}
+            </span>
+          </div>
+          <span class="unread-center__hint">点击下方分类可展开或收起明细</span>
+        </div>
+
+        <div class="unread-groups">
+          <!-- 分类模块：未读邮件（默认收起） -->
+          <div
+            v-for="group in unreadGroups"
+            :key="group.key"
+            class="unread-group"
+            :class="{ 'is-open': expandedGroups[group.key] }"
+          >
+            <div
+              class="unread-group__head"
+              role="button"
+              tabindex="0"
+              :aria-expanded="Boolean(expandedGroups[group.key])"
+              @click="toggleUnreadGroup(group.key)"
+              @keydown.enter.prevent="toggleUnreadGroup(group.key)"
+              @keydown.space.prevent="toggleUnreadGroup(group.key)"
+            >
+              <div class="unread-group__left">
+                <el-icon class="unread-group__arrow">
+                  <ArrowRight />
+                </el-icon>
+                <el-icon class="unread-group__icon">
+                  <component :is="group.icon" />
+                </el-icon>
+                <span class="unread-group__name">{{ group.label }}</span>
+                <span
+                  class="unread-group__count"
+                  :class="group.count > 0 ? 'neon-block' : 'mail-card__badge--zero'"
+                >
+                  {{ group.count }}
+                </span>
+                <span v-if="group.meta" class="mail-card__sync">
+                  {{ group.meta }}
+                </span>
+              </div>
+
+              <div class="mail-card__actions" @click.stop>
+                <el-button
+                  link
+                  size="small"
+                  :loading="group.loading"
+                  @click="group.onRefresh"
+                >
+                  刷新
+                </el-button>
+                <el-button
+                  v-if="group.count > 0"
+                  link
+                  type="primary"
+                  size="small"
+                  :loading="group.markingAll"
+                  @click="group.onMarkAllRead"
+                >
+                  全部已读
+                </el-button>
+                <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  @click="group.onViewAll"
+                >
+                  查看全部 →
+                </el-button>
+              </div>
+            </div>
+
+            <el-collapse-transition>
+              <div v-show="expandedGroups[group.key]" class="unread-group__body">
+                <div v-if="group.items.length > 0" class="mail-card__list">
+                  <div
+                    v-for="item in group.items"
+                    :key="item.id"
+                    class="mail-card__row"
+                    @click="group.onItemClick(item)"
+                  >
+                    <span class="mail-card__dot" />
+                    <span class="mail-card__sender">{{ item.from_name || item.from_address }}</span>
+                    <span class="mail-card__subject">{{ item.subject || "(无主题)" }}</span>
+                    <span v-if="cleanMailSnippet(item.snippet)" class="mail-card__snippet">{{ cleanMailSnippet(item.snippet) }}</span>
+                    <span v-if="item.has_attachment" class="mail-card__attach">
+                      <el-icon><Paperclip /></el-icon>
+                      <span>{{ item.attachment_count || 1 }}</span>
+                    </span>
+                    <span class="mail-card__time">{{ formatMailTime(item.received_time) }}</span>
+                  </div>
+                </div>
+                <div v-else class="mail-card__empty">
+                  {{ group.emptyText }}
+                </div>
+              </div>
+            </el-collapse-transition>
+          </div>
+        </div>
+      </article>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
+import { useRouter } from "vue-router";
+import { ElMessage } from "element-plus";
 import {
   Money,
   ShoppingBag,
@@ -137,13 +257,19 @@ import {
   Coin,
   Goods,
   Calendar,
+  Paperclip,
+  ArrowRight,
+  Message,
 } from "@element-plus/icons-vue";
 import RhChart from "@/components/RhChart/index.vue";
+import { useMailStore } from "@/stores/mail.js";
 import {
   getKpis,
   getShipment,
   formatChangeTip,
   loadExchangeData,
+  loadDashboardSummary,
+  cleanMailSnippet,
   calcChange,
   sliceByDays,
   EXCHANGE_RANGES,
@@ -151,10 +277,80 @@ import {
 
 // 数据层存图标名、页面存组件引用：数据文件保持纯数据，将来接真实接口不用改页面
 const iconMap = { Money, ShoppingBag, TrendCharts, Coin, Goods };
+const router = useRouter();
+const mailStore = useMailStore();
+const markingAllMail = ref(false);
+// 不再硬截断为 5 条：保留全部未读列表，由 .mail-card__list 固定 5 行可视高度并支持内部下滑滚动查看
+const homeUnreadItems = computed(() => mailStore.unreadItems || []);
 
-// 其它 4 张 KPI 与货件状态仍是示例数据；汇率部分在下面单独接管
+// 未读信息各分类的展开态（默认全部收起，类似侧边栏菜单折叠体验）
+const expandedGroups = reactive({
+  mail: false,
+});
+
+function toggleUnreadGroup(key) {
+  expandedGroups[key] = !expandedGroups[key];
+}
+
+// 首页「未读信息」分类聚合：后续新增系统告警、发货异常等只需在此数组追加一项即可
+const unreadGroups = computed(() => {
+  const groups = [];
+  if (mailStore.hasMailPermission) {
+    groups.push({
+      key: "mail",
+      label: "未读邮件",
+      icon: Message,
+      count: mailStore.unreadCount,
+      meta: mailStore.lastSyncTime ? `上次同步 ${formatMailTime(mailStore.lastSyncTime)}` : "",
+      items: homeUnreadItems.value,
+      loading: mailStore.loading,
+      markingAll: markingAllMail.value,
+      emptyText: "所有邮件均已处理，暂无未读消息",
+      onRefresh: refreshHomeMail,
+      onMarkAllRead: handleHomeMarkAllRead,
+      onViewAll: () => router.push("/mail/list"),
+      onItemClick: item => router.push({ path: "/mail/list", query: { id: String(item.id) } }),
+    });
+  }
+  return groups;
+});
+
+const totalUnreadCount = computed(() =>
+  unreadGroups.value.reduce((sum, g) => sum + Number(g.count || 0), 0)
+);
+
+function refreshHomeMail() {
+  mailStore.fetchUnreadSummary({ silent: false, notifyOnIncrease: false });
+}
+
+async function handleHomeMarkAllRead() {
+  markingAllMail.value = true;
+  try {
+    await mailStore.markAllRead();
+    ElMessage.success("已全部标为已读");
+  } finally {
+    markingAllMail.value = false;
+  }
+}
+
+function formatMailTime(val) {
+  if (!val) return "";
+  const s = String(val).replace("T", " ");
+  return s.length >= 16 ? s.slice(5, 16) : s;
+}
+
+// 业务真实统计（来自 /api/dashboard/summary）；接口未就绪时自动回退示例数据
 const baseKpis = getKpis();
-const shipment = getShipment();
+const dashboardSummary = ref(null);
+const shipment = computed(() => {
+  const s = dashboardSummary.value;
+  if (!s) return getShipment();
+  return [
+    { label: `已确认送达 (${s.delivered_count} 件)`, value: s.delivered_pct, tone: "strong" },
+    { label: `配送中 (${s.in_transit_count} 件)`, value: s.in_transit_pct, tone: "medium" },
+    { label: `待安排配送 (${s.not_set_count} 件)`, value: s.not_set_pct, tone: "light" },
+  ];
+});
 
 // ---- 汇率真实数据 ----
 // 页面只调 loadExchangeData() 一次：KPI 数字、曲线、变化率全部同源，
@@ -172,15 +368,20 @@ const range = ref(7); // 用户要求：默认过去 7 天
 
 onMounted(async () => {
   try {
-    exchange.value = await loadExchangeData();
+    const [exData, summaryData] = await Promise.all([
+      loadExchangeData(),
+      loadDashboardSummary(),
+    ]);
+    exchange.value = exData;
+    dashboardSummary.value = summaryData;
   } finally {
-    // 无论成功失败都结束 loading：失败时适配层已降级成示例数据并标注
     loadingExchange.value = false;
   }
 });
 
-// 5 张卡里只覆盖「最新汇率」那一张。用 map 复制而不是直接改 baseKpis，
-// 避免把模块级示例数组改脏（路由缓存复用同一组件时不会残留上一次的值）。
+// 第一排 5 张 KPI 卡保留原有展示位（销售额 / 订单量 / 平均利润率 / 最新汇率 / 在售产品），
+// 预留给后续接入亚马逊官方 API；其中「最新汇率」继续走真实汇率接口。
+// 第二排「货件运输状态」继续使用 /api/dashboard/summary 的真实统计数据。
 const kpis = computed(() => {
   const list = baseKpis.map(k => ({ ...k }));
   const target = list.find(k => k.key === "exchangeRate");
@@ -317,8 +518,7 @@ const exchangeOption = computed(() => {
   padding: 0;
   min-height: 100%;
   box-sizing: border-box;
-  // 只做一次入场淡入，不堆叠花哨动画
-  animation: dash-in 0.4s ease both;
+  // 过渡统一交由 main.vue 的路由过渡管理，避免双动画叠加引起切页卡顿
 }
 
 // ---- 第一层：KPI 卡 ----
@@ -631,6 +831,247 @@ const exchangeOption = computed(() => {
   height: 232px;
   width: 100%;
   margin-top: 8px;
+}
+
+// ---- 第三层：未读信息聚合卡片（可折叠分类） ----
+.mail-section {
+  margin-top: var(--cy-card-gap, 16px);
+}
+
+.unread-center__hint {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.unread-groups {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unread-group {
+  border-radius: 12px;
+  background-color: var(--el-fill-color-light);
+  overflow: hidden;
+  transition: background-color 160ms ease;
+}
+
+.unread-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 12px;
+  transition: background-color 140ms ease;
+
+  &:hover {
+    background-color: var(--el-fill-color);
+  }
+}
+
+.unread-group__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.unread-group__arrow {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  transition: transform 180ms ease;
+}
+
+.unread-group.is-open .unread-group__arrow {
+  transform: rotate(90deg);
+  color: var(--el-color-primary);
+}
+
+.unread-group__icon {
+  font-size: 15px;
+  color: var(--el-text-color-regular);
+}
+
+.unread-group__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+}
+
+.unread-group__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 7px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.unread-group__body {
+  padding: 0 14px 12px;
+}
+
+.mail-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.mail-card__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mail-card__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mail-card__badge--zero {
+  background-color: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-weight: 600;
+}
+
+.mail-card__sync {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  font-variant-numeric: tabular-nums;
+}
+
+.mail-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 统一标准：每类未读信息展开后固定展示 5 条的可视高度（5 × 42px + 间距 ≈ 218px），
+   超过 5 条时在容器内部平滑纵向滚动查看全部未读，不撑高首页也不截断数据。 */
+.mail-card__list {
+  margin-top: 4px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding-top: 4px;
+  padding-right: 4px;
+  max-height: 218px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--el-border-color);
+    border-radius: 99px;
+  }
+}
+
+.mail-card__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 42px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  &:hover {
+    background-color: var(--el-bg-color);
+  }
+}
+
+.mail-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--el-color-primary);
+  flex-shrink: 0;
+}
+
+.mail-card__sender {
+  width: 170px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-card__subject {
+  flex: 1;
+  min-width: 160px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-card__snippet {
+  flex: 1.2;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mail-card__attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.mail-card__time {
+  width: 96px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  font-variant-numeric: tabular-nums;
+}
+
+.mail-card__empty {
+  padding: 28px 16px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
 }
 
 @keyframes dash-in {

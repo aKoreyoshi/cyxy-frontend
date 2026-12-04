@@ -2,7 +2,8 @@
   <!-- 顶栏右侧工具栏（用户、通知等） -->
   <!-- ml-auto 把整组工具推到顶栏最右，使「身份」成为这一行的最右侧元素 -->
   <div class="flex items-center justify-end h-full ml-auto">
-    <!-- 更新记录 -->
+    <!-- 未读邮件通知 + 更新记录（同属通知分组） -->
+    <MailNotice />
     <Changelog />
 
     <!-- 分组分隔线：只在三卡布局（.cy-card-shell）下显示，其它三种布局默认隐藏。
@@ -31,6 +32,7 @@ import Avatar from "./Avatar.vue";
 import FullScreen from "./FullScreen.vue";
 import DarkMode from "./DarkMode.vue";
 import Changelog from "./Changelog.vue";
+import MailNotice from "./MailNotice.vue";
 // 以下两个组件按需求「隐藏不删除」：保留文件与 import，仅不在模板里挂载。
 // import SwitchLanguage from "./SwitchLanguage.vue";
 // import MenuFilter from "./MenuFilter/Index.vue";

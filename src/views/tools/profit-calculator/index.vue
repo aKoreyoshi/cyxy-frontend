@@ -1579,11 +1579,17 @@ const handleClear = () => {
      下边距 16px = --cy-card-gap：页面内卡片之间的统一间距，连同本次
      「全站间距向首页看齐」一起保持一个数，别在这里另写 12px。 */
   .page-brand {
+    position: sticky;
+    top: -12px;
+    z-index: 10;
     display: flex;
     align-items: center;
     gap: 12px;
     flex-wrap: wrap; // 窄屏时按钮组整组换行到第二行，仍靠右
-    margin-bottom: 16px;
+    margin: -12px 0 16px;
+    padding: 12px 0;
+    background-color: var(--cy-card-surface, var(--el-bg-color));
+    border-bottom: 1px solid var(--el-border-color-lighter);
 
     /* 2026-11-23 标题行右侧的全局操作组：margin-left:auto 把整组推到最右，
        与左侧 h2 同一水平线（父级 align-items:center）。

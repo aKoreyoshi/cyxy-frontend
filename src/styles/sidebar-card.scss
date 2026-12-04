@@ -312,9 +312,11 @@ html.dark {
    --el-menu-level 是 Element 用行内样式写在每层 <ul> 上的，会继承给 li。
    优先级要到 5 个类，才压得过 Element 那条
    `.el-menu--vertical:not(...):not(...) .el-menu-item` 的 4 个类。 */
+/* 2026-12-05：收紧二级菜单左缩进（原 54px 导致左侧留白过大、「尺寸收费标准」被截断），
+   调整为 16px + level * 18px（二级 34px，较一级 16px 清晰缩进 18px），兼顾层级感与文字完整展示。 */
 .layout .layout-aside.cy-sidebar-card .el-menu--inline .el-menu-item,
 .layout .layout-aside.cy-sidebar-card .el-menu--inline .el-sub-menu__title {
-  padding-left: calc(26px + var(--el-menu-level, 1) * 28px);
+  padding-left: calc(16px + var(--el-menu-level, 1) * 18px);
 }
 
 /* ---------------------------------------------------------------------------

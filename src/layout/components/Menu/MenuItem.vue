@@ -20,7 +20,13 @@
         v-if="resolveMenuIcon(menuItem)"
       ></i>
       <template #title>
-        <span>{{ menuItem[menuKey.title] }}</span>
+        <span class="cy-menu-title-text">{{ menuItem[menuKey.title] }}</span>
+        <span
+          v-if="menuItem[menuKey.url] === '/mail/list' && mailStore.unreadCount > 0"
+          class="cy-menu-mail-badge neon-block"
+        >
+          {{ mailStore.unreadCount > 99 ? "99+" : mailStore.unreadCount }}
+        </span>
       </template>
     </el-menu-item>
   </template>
@@ -28,6 +34,9 @@
 
 <script setup>
 import { menuKey, resolveMenuIcon } from "@/router/menuConfig.js";
+import { useMailStore } from "@/stores/mail.js";
+
+const mailStore = useMailStore();
 
 const props = defineProps({
   menu: {
@@ -39,4 +48,21 @@ const props = defineProps({
 });
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+.cy-menu-title-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cy-menu-mail-badge {
+  margin-left: auto;
+  padding: 0 6px;
+  height: 18px;
+  line-height: 18px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+</style>

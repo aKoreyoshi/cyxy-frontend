@@ -25,6 +25,7 @@
  *                     但会在卡片上标注「示例数据」，避免把假数据当真的看。
  */
 
+import request from "@/utils/request.js";
 import { getExchangeRates } from "@/api/dict.js";
 import { getLatestExchangeRate } from "@/api/exchange-rate.js";
 
@@ -288,18 +289,38 @@ export async function loadExchangeData() {
 
 // ---- 对外：其它两块仍走示例数据 -------------------------------------------
 
+/**
+ * 拉取首页真实业务统计（来自 product 与 profit_calc_result 表）。
+ * 接口不可用时返回 null，页面自动降级保留静态占位，避免首页白屏。
+ */
+export async function loadDashboardSummary() {
+  try {
+    return await request({
+      url: "/api/dashboard/summary",
+      method: "get",
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** 清理邮件摘要中可能残留的模板占位符（如 UPS 的 ##varLangText1##） */
+export function cleanMailSnippet(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/##[^#\s]{1,64}##/g, " ")
+    .replace(/(?:\s*\|\s*){2,}/g, " ")
+    .replace(/^\s*[|\-–—]+\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** 取 KPI 卡数据（汇率卡由首页用真实值覆盖） */
 export function getKpis() {
-  if (!USE_MOCK) {
-    // TODO(后端就绪): return await fetch("/api/dashboard/kpis").then(r => r.json());
-  }
   return mockKpis;
 }
 
 /** 取货件运输状态 */
 export function getShipment() {
-  if (!USE_MOCK) {
-    // TODO(后端就绪): return await fetch("/api/dashboard/shipment").then(r => r.json());
-  }
   return mockShipment;
 }

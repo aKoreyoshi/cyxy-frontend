@@ -169,8 +169,8 @@ html.dark .layout.cy-card-shell {
   background-color: var(--cy-card-surface);
   overflow: hidden;
   transition:
-    background-color var(--cy-shell-dur) var(--cy-shell-ease),
-    border-color var(--cy-shell-dur) var(--cy-shell-ease);
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------------------------------------------------------------------------
@@ -186,6 +186,7 @@ html.dark .layout.cy-card-shell {
  *    ⚠️ 只覆盖视觉属性（底色/描边），保留 flex 布局、8px 间距、overflow 与过渡：
  *       布局尺寸不动 → .table-auto-fill 高度公式（第 7 节）无需重算。
  * ------------------------------------------------------------------------- */
+.layout.cy-card-shell > .cy-card-shell__column > .cy-card-shell__main.is-dashboard,
 .layout.cy-card-shell > .cy-card-shell__column > .cy-card-shell__main:has(.dashboard) {
   background-color: transparent;
   border-color: transparent;
@@ -209,6 +210,8 @@ html.dark .layout.cy-card-shell {
  * ------------------------------------------------------------------------- */
 /* 特异性必须压过 common.scss scoped 编译出的 [data-v] 规则（约 4 个类），
    这里 5~6 个类稳赢；background 已在第 4b 节转透明，此处只管 padding。 */
+.layout.cy-card-shell .cy-card-shell__main.is-dashboard .layout-main-content,
+.layout.cy-card-shell .cy-card-shell__main.is-dashboard .layout-main-content .main-wrapper,
 .layout.cy-card-shell .cy-card-shell__main:has(.dashboard) .layout-main-content,
 .layout.cy-card-shell .cy-card-shell__main:has(.dashboard) .layout-main-content .main-wrapper {
   padding: 0;

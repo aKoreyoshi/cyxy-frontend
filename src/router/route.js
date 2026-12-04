@@ -28,6 +28,9 @@ const ParamsReturnFee = () => import("@/views/params/return-fee/index.vue");
 const SystemUser = () => import("@/views/system/user/index.vue");
 const SystemRole = () => import("@/views/system/role/index.vue");
 const SystemMenu = () => import("@/views/system/menu/index.vue");
+const SystemMailConfig = () => import("@/views/system/mail-config/index.vue");
+// 消息中心
+const MailList = () => import("@/views/mail/list/index.vue");
 
 const route = [
   // 运营工具
@@ -57,11 +60,15 @@ const route = [
   { path: "/params/exchange-rate", name: "ParamsExchange", component: ParamsExchange },
   { path: "/params/return-fee", name: "ParamsReturnFee", component: ParamsReturnFee },
 
+  // 消息中心
+  { path: "/mail/list", name: "MailList", component: MailList },
+
   // 系统管理：url 必须和 sys_menu 里 SYSTEM_USER / SYSTEM_ROLE /
-  // SYSTEM_MENU 三条记录的 url 完全一致，否则路由守卫会判成 404。
+  // SYSTEM_MENU / SYSTEM_MAIL_CONFIG 四条记录的 url 完全一致，否则路由守卫会判成 404。
   { path: "/system/user", name: "SystemUser", component: SystemUser },
   { path: "/system/role", name: "SystemRole", component: SystemRole },
   { path: "/system/menu", name: "SystemMenu", component: SystemMenu },
+  { path: "/system/mail-config", name: "SystemMailConfig", component: SystemMailConfig },
 ];
 
 export default route;

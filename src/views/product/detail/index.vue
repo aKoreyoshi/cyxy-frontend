@@ -553,15 +553,16 @@ const sizeTier = computed(() => {
   .card-sub {
     font-size: 12px;
     color: var(--el-text-color-secondary);
+    font-variant-numeric: tabular-nums;
   }
 
   .section-title {
     font-size: 15px;
     font-weight: 600;
     color: var(--el-text-color-primary);
-    margin-bottom: 16px;
-    padding-left: 8px;
-    border-left: 3px solid var(--el-color-primary);
+    margin-bottom: 14px;
+    padding-left: 0;
+    border-left: 0;
   }
 
   .strong {

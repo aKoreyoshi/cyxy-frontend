@@ -199,12 +199,16 @@ const handleBack = () => {
   }
 
   .footer-bar {
+    position: sticky;
+    bottom: -12px;
+    z-index: 10;
     display: flex;
     align-items: center;
     gap: 12px;
-    /* el-card body 的 padding 归零后，按钮与卡片之间要自己留一段：
-       用全站统一的 --cy-card-gap，和分节卡之间的间距同一套节奏。 */
     margin-top: var(--cy-card-gap, 16px);
+    padding: 12px 0;
+    background-color: var(--cy-card-surface, var(--el-bg-color));
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 }
 </style>

@@ -65,12 +65,10 @@
         </el-button>
 
         <el-button
-          color="#626aef"
-          :dark="isDark"
+          type="primary"
           size="small"
           icon="Plus"
           @click="handleCreate"
-          plain
         >
           录入产品
         </el-button>
@@ -665,17 +663,15 @@ const handleConfirmDelivery = (row) => {
 
 <style lang="scss" scoped>
 .product-list {
-  /* ============================================================
-     配色集中在这里，后期想换风格只改下面这几个 HEX 即可
-     ============================================================ */
-  --pl-head-bg: #f7f9fc; // 表头底色
-  --pl-head-color: #64748b; // 表头字色
-  --pl-row-border: #eef1f6; // 行分隔线
-  --pl-row-hover: #f2f7ff; // 行 hover 底色
-  --pl-accent: #3b7ddd; // 主强调色（hover 左侧条）
-  --pl-num-color: #1f2d3d; // 数字字色
-  --pl-sub-color: #94a1b3; // 次要说明文字
-  --pl-panel-bg: #ffffff; // 列设置面板底色
+  /* 2026-12-05 全站视觉收口：全面接入 Element Plus 双主题变量与 #409eff 主蓝 */
+  --pl-head-bg: var(--el-fill-color-light); // 表头底色
+  --pl-head-color: var(--el-text-color-secondary); // 表头字色
+  --pl-row-border: var(--el-border-color-lighter); // 行分隔线
+  --pl-row-hover: var(--el-color-primary-light-9); // 行 hover 底色
+  --pl-accent: var(--el-color-primary); // 主强调色（hover 左侧条）
+  --pl-num-color: var(--el-text-color-primary); // 数字字色
+  --pl-sub-color: var(--el-text-color-secondary); // 次要说明文字
+  --pl-panel-bg: var(--el-bg-color); // 列设置面板底色
 
   /* ---------- 工具栏 ---------- */
   .pl-toolbar {
@@ -735,8 +731,9 @@ const handleConfirmDelivery = (row) => {
   /* border 属性是列宽拖拽的总开关（EP 源码强制要求），开启后 EP 自带的
      边框线全部在这里藏掉，外框换成下面这圈柔和阴影 */
   .pl-table {
-    border-radius: 10px;
-    box-shadow: 0 0 0 1px var(--pl-row-border);
+    border-radius: 12px;
+    border: 1px solid var(--pl-row-border);
+    overflow: hidden;
 
     :deep(.el-table__inner-wrapper)::before,
     :deep(.el-table__inner-wrapper)::after {
