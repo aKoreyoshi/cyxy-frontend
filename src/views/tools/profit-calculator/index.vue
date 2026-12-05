@@ -1633,16 +1633,16 @@ const handleClear = () => {
 
     &__title {
       margin: 0;
-      font-size: 22px;
+      font-size: var(--cy-text-h1, 20px);
       font-weight: 600;
-      line-height: 1.3;
+      line-height: 1.35;
       /* 正文色走 Element 原生变量：亮底深字 / 暗底浅字自动翻转，零自定义 */
       color: var(--el-text-color-primary);
     }
 
     &__sub {
       margin: 2px 0 0;
-      font-size: 12px;
+      font-size: var(--cy-text-sub, 13px);
       line-height: 1.5;
       color: var(--el-text-color-secondary);
     }
@@ -1733,7 +1733,7 @@ const handleClear = () => {
 
   .card-title {
     margin: 0;
-    font-size: 17px;
+    font-size: var(--cy-text-h2, 15px);
     font-weight: 600;
     color: var(--el-text-color-primary);
   }

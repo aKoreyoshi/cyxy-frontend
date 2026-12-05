@@ -23,7 +23,7 @@
 
         <!-- 列设置 -->
         <el-dropdown ref="colDropdownRef" trigger="click">
-          <el-button size="small" icon="Setting">列设置</el-button>
+          <el-button icon="Setting">列设置</el-button>
           <template #dropdown>
             <div class="pl-colpanel">
               <div class="pl-colpanel__tip">拖动表头右侧可调整列宽</div>
@@ -55,9 +55,6 @@
              一旦禁用，点击事件根本不会触发，用户也就看不到「暂未开放」的说明。
              优化完成后把 @click 改回 showImport = true 即可恢复原功能。 -->
         <el-button
-          size="small"
-          type="primary"
-          plain
           icon="Upload"
           @click="handleImportClick"
         >
@@ -66,7 +63,6 @@
 
         <el-button
           type="primary"
-          size="small"
           icon="Plus"
           @click="handleCreate"
         >
@@ -191,8 +187,7 @@
             清空筛选
           </el-button>
           <el-button
-            color="#626aef"
-            :dark="isDark"
+            type="primary"
             size="small"
             icon="Plus"
             @click="handleCreate"
@@ -680,7 +675,7 @@ const handleConfirmDelivery = (row) => {
     justify-content: space-between;
     gap: 12px;
     flex-wrap: wrap;
-    margin-bottom: 10px;
+    margin-bottom: var(--cy-header-mb, 16px);
   }
 
   .pl-toolbar__left,
@@ -691,14 +686,15 @@ const handleConfirmDelivery = (row) => {
   }
 
   .pl-title {
-    font-size: 16px;
+    font-size: var(--cy-text-h1, 20px);
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
 
   .pl-count {
-    font-size: 13px;
+    font-size: var(--cy-text-sub, 13px);
     color: var(--pl-sub-color);
+    font-variant-numeric: tabular-nums;
   }
 
   .pl-colpanel {

@@ -8,8 +8,8 @@
         </p>
       </div>
       <div class="sys-head__side">
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
-        <el-button size="small" type="primary" @click="openCreate()">新建分组目录</el-button>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" @click="openCreate()">新建分组目录</el-button>
       </div>
     </div>
 
@@ -164,8 +164,8 @@
         </p>
       </el-form>
       <template #footer>
-        <el-button size="small" @click="dialogVisible = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="submitForm">确定</el-button>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitForm">确定</el-button>
       </template>
     </el-dialog>
   </div>

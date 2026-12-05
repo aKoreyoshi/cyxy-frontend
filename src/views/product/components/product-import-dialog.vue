@@ -242,7 +242,7 @@ const handleClosed = () => {
 
   em {
     font-style: normal;
-    color: #626aef;
+    color: var(--el-color-primary);
   }
 }
 

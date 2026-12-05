@@ -7,8 +7,8 @@
       </div>
       <div class="params-head__side">
         <span class="params-count">共 <strong>{{ rows.length }}</strong> 条</span>
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
-        <el-button size="small" disabled>编辑</el-button>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button disabled>编辑</el-button>
         <span class="params-edit-hint">编辑功能后续版本开放</span>
       </div>
     </div>

@@ -66,23 +66,58 @@
          用户最新要求：第二排改为「左宽右窄」（原为左窄右宽）。两卡都保持独立
          一层，直接浮在画布上。 -->
     <section class="panel-grid" aria-label="趋势与状态">
-      <!-- 左：货件运输状态。进度条用降饱和蓝/灰，不碰品牌荧光绿 -->
+      <!-- 左：在途货件动态（复用预留位，展示所有未入仓归档货件；外层高度与右侧汇率走势齐平，最多显示 5 行超出可滚动） -->
       <article class="panel-card shipment-card">
-        <h2 class="panel-title">货件运输状态</h2>
-        <div class="shipment-list">
-          <div v-for="item in shipment" :key="item.label" class="shipment-item">
-            <div class="shipment-meta">
-              <span class="shipment-label">{{ item.label }}</span>
-              <span class="shipment-value">{{ item.value }}%</span>
-            </div>
-            <div class="shipment-track">
-              <div
-                class="shipment-fill"
-                :class="`shipment-fill--${item.tone}`"
-                :style="{ width: item.value + '%' }"
-              />
-            </div>
+        <div class="shipment-card__head">
+          <div class="mail-card__title-wrap">
+            <h2 class="panel-title">在途货件动态</h2>
+            <span
+              class="mail-card__badge"
+              :class="shipmentDash.active_count > 0 ? 'neon-block' : 'mail-card__badge--zero'"
+            >
+              {{ shipmentDash.active_count }}
+            </span>
+            <el-tag v-if="shipmentDash.risk > 0" size="small" type="warning">
+              异常/滞留 {{ shipmentDash.risk }}
+            </el-tag>
+            <el-tag v-if="shipmentDash.delayed > 0" size="small" type="danger">
+              延误 {{ shipmentDash.delayed }}
+            </el-tag>
           </div>
+          <el-button
+            v-if="shipmentNoticeStore.hasShipmentPermission"
+            link
+            size="small"
+            class="cy-muted-link"
+            @click="router.push('/shipment/list')"
+          >
+            查看全部 →
+          </el-button>
+        </div>
+
+        <div v-if="shipmentDash.items.length > 0" class="mail-card__list shipment-dash-list">
+          <div
+            v-for="item in shipmentDash.items"
+            :key="item.id"
+            class="mail-card__row"
+            @click="router.push({ path: '/shipment/list', query: { openId: String(item.id) } })"
+          >
+            <span class="mail-card__dot" />
+            <span class="shipment-dash__code">{{ item.shipment_code }}</span>
+            <span v-if="item.shipment_name" class="shipment-dash__name" :title="item.shipment_name">
+              {{ item.shipment_name }}
+            </span>
+            <span class="mail-card__subject" :title="item.latest_event_desc || ''">
+              {{ item.destination_fc ? `[${item.destination_fc}] ` : "" }}{{ item.latest_event_desc || "暂无最新轨迹" }}
+            </span>
+            <span v-if="item.is_delayed" class="shipment-dash__delay">
+              延误 +{{ item.overdue_days }}天
+            </span>
+            <span class="mail-card__time">{{ formatMailTime(item.latest_event_time) || item.expected_delivery_date || "" }}</span>
+          </div>
+        </div>
+        <div v-else class="shipment-dash-empty">
+          暂无未归档的在途货件，可在「物流管理 → 货件动态」中录入
         </div>
       </article>
 
@@ -188,6 +223,7 @@
                 <el-button
                   link
                   size="small"
+                  class="cy-muted-link"
                   :loading="group.loading"
                   @click="group.onRefresh"
                 >
@@ -196,8 +232,8 @@
                 <el-button
                   v-if="group.count > 0"
                   link
-                  type="primary"
                   size="small"
+                  class="cy-muted-link"
                   :loading="group.markingAll"
                   @click="group.onMarkAllRead"
                 >
@@ -205,8 +241,8 @@
                 </el-button>
                 <el-button
                   link
-                  type="primary"
                   size="small"
+                  class="cy-muted-link"
                   @click="group.onViewAll"
                 >
                   查看全部 →
@@ -224,14 +260,14 @@
                     @click="group.onItemClick(item)"
                   >
                     <span class="mail-card__dot" />
-                    <span class="mail-card__sender">{{ item.from_name || item.from_address }}</span>
-                    <span class="mail-card__subject">{{ item.subject || "(无主题)" }}</span>
-                    <span v-if="cleanMailSnippet(item.snippet)" class="mail-card__snippet">{{ cleanMailSnippet(item.snippet) }}</span>
-                    <span v-if="item.has_attachment" class="mail-card__attach">
+                    <span class="mail-card__sender">{{ group.key === "shipment" ? item.shipment_code : (item.from_name || item.from_address) }}</span>
+                    <span class="mail-card__subject">{{ group.key === "shipment" ? item.title : (item.subject || "(无主题)") }}</span>
+                    <span v-if="group.key === 'shipment' ? item.content : cleanMailSnippet(item.snippet)" class="mail-card__snippet">{{ group.key === "shipment" ? item.content : cleanMailSnippet(item.snippet) }}</span>
+                    <span v-if="group.key === 'mail' && item.has_attachment" class="mail-card__attach">
                       <el-icon><Paperclip /></el-icon>
                       <span>{{ item.attachment_count || 1 }}</span>
                     </span>
-                    <span class="mail-card__time">{{ formatMailTime(item.received_time) }}</span>
+                    <span class="mail-card__time">{{ formatMailTime(group.key === "shipment" ? item.event_time : item.received_time) }}</span>
                   </div>
                 </div>
                 <div v-else class="mail-card__empty">
@@ -260,9 +296,12 @@ import {
   Paperclip,
   ArrowRight,
   Message,
+  Van,
 } from "@element-plus/icons-vue";
 import RhChart from "@/components/RhChart/index.vue";
 import { useMailStore } from "@/stores/mail.js";
+import { useShipmentNoticeStore } from "@/stores/shipmentNotice.js";
+import { getShipmentDashboardSummary } from "@/api/shipment.js";
 import {
   getKpis,
   getShipment,
@@ -279,13 +318,17 @@ import {
 const iconMap = { Money, ShoppingBag, TrendCharts, Coin, Goods };
 const router = useRouter();
 const mailStore = useMailStore();
+const shipmentNoticeStore = useShipmentNoticeStore();
 const markingAllMail = ref(false);
+const markingAllShipment = ref(false);
+const shipmentDash = reactive({ in_transit: 0, active_count: 0, risk: 0, delayed: 0, total: 0, items: [] });
 // 不再硬截断为 5 条：保留全部未读列表，由 .mail-card__list 固定 5 行可视高度并支持内部下滑滚动查看
 const homeUnreadItems = computed(() => mailStore.unreadItems || []);
 
 // 未读信息各分类的展开态（默认全部收起，类似侧边栏菜单折叠体验）
 const expandedGroups = reactive({
   mail: false,
+  shipment: false,
 });
 
 function toggleUnreadGroup(key) {
@@ -312,6 +355,26 @@ const unreadGroups = computed(() => {
       onItemClick: item => router.push({ path: "/mail/list", query: { id: String(item.id) } }),
     });
   }
+  if (shipmentNoticeStore.hasShipmentPermission) {
+    groups.push({
+      key: "shipment",
+      label: "货件动态提醒",
+      icon: Van,
+      count: shipmentNoticeStore.unreadCount,
+      meta: "异常 / 延误 / 滞留 / 签收",
+      items: shipmentNoticeStore.unreadItems || [],
+      loading: shipmentNoticeStore.loading,
+      markingAll: markingAllShipment.value,
+      emptyText: "暂无未读货件预警或签收提醒",
+      onRefresh: () => shipmentNoticeStore.fetchUnreadSummary({ silent: false, notifyOnIncrease: false }),
+      onMarkAllRead: handleHomeMarkAllShipmentRead,
+      onViewAll: () => router.push("/shipment/list"),
+      onItemClick: item => {
+        shipmentNoticeStore.markOneRead(item.id);
+        router.push({ path: "/shipment/list", query: { openId: String(item.shipment_id) } });
+      },
+    });
+  }
   return groups;
 });
 
@@ -330,6 +393,16 @@ async function handleHomeMarkAllRead() {
     ElMessage.success("已全部标为已读");
   } finally {
     markingAllMail.value = false;
+  }
+}
+
+async function handleHomeMarkAllShipmentRead() {
+  markingAllShipment.value = true;
+  try {
+    await shipmentNoticeStore.markAllRead();
+    ElMessage.success("货件提醒已全部标为已读");
+  } finally {
+    markingAllShipment.value = false;
   }
 }
 
@@ -374,6 +447,20 @@ onMounted(async () => {
     ]);
     exchange.value = exData;
     dashboardSummary.value = summaryData;
+    if (shipmentNoticeStore.hasShipmentPermission) {
+      getShipmentDashboardSummary()
+        .then(res => {
+          if (res) {
+            shipmentDash.in_transit = Number(res.in_transit || 0);
+            shipmentDash.active_count = Number(res.active_count ?? (res.items?.length || 0));
+            shipmentDash.risk = Number(res.risk || 0);
+            shipmentDash.delayed = Number(res.delayed || 0);
+            shipmentDash.total = Number(res.total || 0);
+            shipmentDash.items = Array.isArray(res.items) ? res.items : [];
+          }
+        })
+        .catch(() => {});
+    }
   } finally {
     loadingExchange.value = false;
   }
@@ -708,8 +795,8 @@ const exchangeOption = computed(() => {
 
 .panel-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 500;
+  font-size: var(--cy-text-h2, 15px);
+  font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
@@ -831,6 +918,58 @@ const exchangeOption = computed(() => {
   height: 232px;
   width: 100%;
   margin-top: 8px;
+}
+
+.shipment-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shipment-dash-list {
+  height: 232px;
+  max-height: 232px;
+  margin-top: 8px;
+}
+
+.shipment-dash-empty {
+  height: 232px;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.shipment-dash__code {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.shipment-dash__name {
+  flex-shrink: 0;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+.shipment-dash__delay {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-danger);
+  font-variant-numeric: tabular-nums;
 }
 
 // ---- 第三层：未读信息聚合卡片（可折叠分类） ----

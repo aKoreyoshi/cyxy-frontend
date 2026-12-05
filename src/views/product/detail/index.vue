@@ -11,13 +11,13 @@
           <div class="card-header__actions">
             <!-- 只读态：确认送达 / 撤销确认已下移到「配送状态」行，这里只留页面级操作 -->
             <template v-if="!editing">
-              <el-button size="small" icon="Edit" @click="handleEdit"
+              <el-button type="primary" icon="Edit" @click="handleEdit"
                 >编辑</el-button
               >
-              <el-button size="small" icon="TrendCharts" @click="handleProfit"
+              <el-button icon="TrendCharts" @click="handleProfit"
                 >测算利润</el-button
               >
-              <el-button size="small" icon="Back" @click="handleBack"
+              <el-button icon="Back" @click="handleBack"
                 >返回列表</el-button
               >
             </template>
@@ -25,13 +25,12 @@
             <template v-else>
               <el-button
                 type="primary"
-                size="small"
                 :loading="saving"
                 @click="handleSave"
               >
                 保存
               </el-button>
-              <el-button size="small" @click="handleCancel">取消</el-button>
+              <el-button @click="handleCancel">取消</el-button>
             </template>
           </div>
         </div>
@@ -271,6 +270,43 @@
         <div class="section-title mt-6">备注 / 风险</div>
         <div class="remark-box">{{ detail.remark || "--" }}</div>
 
+        <div class="section-title mt-6">关联货件动态（只读）</div>
+        <el-table
+          v-if="relatedShipments.length > 0"
+          :data="relatedShipments"
+          size="small"
+          border
+          style="width: 100%"
+        >
+          <el-table-column label="FBA 货件号" width="160">
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                size="small"
+                @click="router.push({ path: '/shipment/list', query: { openId: String(row.shipment_id) } })"
+              >
+                {{ row.shipment_code }}
+              </el-button>
+            </template>
+          </el-table-column>
+          <el-table-column prop="destination_fc" label="目的仓" width="90" />
+          <el-table-column prop="quantity_shipped" label="本票件数" width="90" align="right" />
+          <el-table-column label="最新轨迹动态" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.latest_event_desc || "暂无轨迹" }}
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="110">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.is_delayed ? 'danger' : row.shipment_status === 'DELIVERED' ? 'success' : 'primary'">
+                {{ row.is_delayed ? "超期延误" : shipmentStatusText(row.shipment_status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div v-else class="remark-box">暂未关联亚马逊 FBA 货件</div>
+
         <div class="time-row">
           <span>创建时间：{{ text(detail.created_time) }}</span>
           <span>更新时间：{{ text(detail.updated_time) }}</span>
@@ -297,6 +333,7 @@ import {
   confirmDelivery,
   cancelDelivery,
 } from "@/api/product.js";
+import { getShipmentsByProduct } from "@/api/shipment.js";
 import {
   productStatusMap,
   firstLegMethodMap,
@@ -325,6 +362,19 @@ const deliveryLoading = ref(false);
 
 const detail = reactive({}); // 只读态展示用
 const form = ref({}); // 编辑态表单副本
+const relatedShipments = ref([]); // 关联 FBA 货件只读列表
+
+const shipmentStatusText = (st) => {
+  const map = {
+    PENDING: "待发货",
+    IN_TRANSIT: "运输中",
+    CUSTOMS: "清关中",
+    DELIVERED: "已签收",
+    CLOSED: "已入仓",
+    EXCEPTION: "异常",
+  };
+  return map[st] || st || "--";
+};
 
 const formRef = ref();
 
@@ -343,6 +393,13 @@ onMounted(() => {
     return;
   }
   fn_getDetail(id, !!params.edit);
+  getShipmentsByProduct(id)
+    .then((rows) => {
+      relatedShipments.value = Array.isArray(rows) ? rows : [];
+    })
+    .catch(() => {
+      relatedShipments.value = [];
+    });
 });
 
 const fn_getDetail = (id, autoEdit = false) => {
@@ -545,22 +602,22 @@ const sizeTier = computed(() => {
   }
 
   .card-title {
-    font-size: 20px;
+    font-size: var(--cy-text-h1, 20px);
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
 
   .card-sub {
-    font-size: 12px;
+    font-size: var(--cy-text-meta, 12px);
     color: var(--el-text-color-secondary);
     font-variant-numeric: tabular-nums;
   }
 
   .section-title {
-    font-size: 15px;
+    font-size: var(--cy-text-h2, 15px);
     font-weight: 600;
     color: var(--el-text-color-primary);
-    margin-bottom: 14px;
+    margin-bottom: var(--cy-section-head-mb, 16px);
     padding-left: 0;
     border-left: 0;
   }

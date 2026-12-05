@@ -9,8 +9,8 @@
         </p>
       </div>
       <div class="sys-head__side">
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
-        <el-button size="small" type="primary" @click="openCreate">新建用户</el-button>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" @click="openCreate">新建用户</el-button>
       </div>
     </div>
 
@@ -25,8 +25,8 @@
           @keyup.enter="load"
           @clear="load"
         />
-        <el-button size="small" @click="load">查询</el-button>
-        <el-button size="small" link @click="resetSearch">重置</el-button>
+        <el-button type="primary" plain @click="load">查询</el-button>
+        <el-button @click="resetSearch">重置</el-button>
         <div class="sys-toolbar__spacer"></div>
         <span class="sys-count">共 <strong>{{ rows.length }}</strong> 个账号</span>
       </div>
@@ -143,8 +143,8 @@
         </p>
       </el-form>
       <template #footer>
-        <el-button size="small" @click="dialogVisible = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="saving" @click="submitForm">确定</el-button>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitForm">确定</el-button>
       </template>
     </el-dialog>
 
@@ -163,8 +163,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button size="small" @click="pwdVisible = false">取消</el-button>
-        <el-button size="small" type="primary" :loading="pwdSaving" @click="submitReset">确定</el-button>
+        <el-button @click="pwdVisible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdSaving" @click="submitReset">确定</el-button>
       </template>
     </el-dialog>
   </div>

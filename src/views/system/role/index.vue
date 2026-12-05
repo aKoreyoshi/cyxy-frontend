@@ -8,8 +8,8 @@
         </p>
       </div>
       <div class="sys-head__side">
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
-        <el-button size="small" type="primary" @click="openCreate">新建角色</el-button>
+        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button type="primary" @click="openCreate">新建角色</el-button>
       </div>
     </div>
 
@@ -152,10 +152,9 @@
       </el-form>
 
       <template #footer>
-        <el-button size="small" @click="dialogVisible = false">{{ readonly ? "关闭" : "取消" }}</el-button>
+        <el-button @click="dialogVisible = false">{{ readonly ? "关闭" : "取消" }}</el-button>
         <el-button
           v-if="!readonly"
-          size="small"
           type="primary"
           :loading="saving"
           @click="submitForm"

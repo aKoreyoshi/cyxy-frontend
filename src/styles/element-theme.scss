@@ -49,12 +49,9 @@ html:not(.dark) {
   background-color: var(--el-menu-bg-color);
 }
 
-/* 文字按钮 hover：基础模板自带规则，主色回归原生蓝后 light-4 是浅蓝
-   (#a0cfff)，在白底/深底都可读，保持原生即可，不需要任何覆盖。 */
-.el-button.is-link:focus,
-.el-button.is-link:hover {
-  color: var(--el-color-primary-light-4);
-}
+/* 文字按钮 hover 颜色交由 Element Plus 原生语义色管理（primary/danger/info 各自保持对应色阶），
+   不再强行覆写为 primary-light-4，避免红色删除按钮 hover 错变成浅蓝；
+   中心展开下划线动效统一定义在 page-tokens.scss。 */
 
 .el-dialog__header {
   margin-right: 0;

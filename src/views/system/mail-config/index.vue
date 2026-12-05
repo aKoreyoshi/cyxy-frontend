@@ -418,14 +418,14 @@ onMounted(() => {
 
 .mc-header__title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--cy-text-h1, 20px);
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
 .mc-header__sub {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: var(--cy-text-sub, 13px);
   color: var(--el-text-color-secondary);
 }
 
@@ -466,7 +466,7 @@ onMounted(() => {
 
 .mc-section__title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--cy-text-h2, 15px);
   font-weight: 600;
   color: var(--el-text-color-primary);
 }

@@ -171,7 +171,7 @@ const handleBack = () => {
     box-shadow: none;
 
     :deep(.el-card__header) {
-      padding: 0 0 20px;
+      padding: 0 0 var(--cy-header-mb, 16px);
       border-bottom: 0;
     }
 
@@ -188,13 +188,13 @@ const handleBack = () => {
   }
 
   .card-title {
-    font-size: 20px;
+    font-size: var(--cy-text-h1, 20px);
     font-weight: 600;
     color: var(--el-text-color-primary);
   }
 
   .card-sub {
-    font-size: 12px;
+    font-size: var(--cy-text-sub, 13px);
     color: var(--el-text-color-secondary);
   }
 

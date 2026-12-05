@@ -20,7 +20,9 @@ import "./styles/dark.scss"; // 暗黑模式样式
 import "./styles/iconfont/iconfont.css"; // Iconfont 图标（直接替换文件夹内容即可更新）
 import "./styles/tailwind.css"; // Tailwind CSS
 import "./styles/tailwind-reset.scss"; // Tailwind 重置（防止覆盖 Element Plus 样式）
+import "@fontsource-variable/inter"; // 本地轻量化 Inter 可变字体（按 unicode-range 仅加载拉丁/数字子集）
 import "./styles/common.scss"; // 全局公共样式
+import "./styles/page-tokens.scss"; // 全站页面字体、字号阶梯、留白与降噪链接 Token
 // 卡片外壳：定义两张卡共用的圆角/间距/背景 token，并把右侧内容区收成第二张卡。
 // 放在侧栏皮肤之前，因为侧栏的圆角要读这里定义的 --cy-card-radius。
 import "./styles/card-shell.scss";

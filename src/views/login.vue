@@ -382,7 +382,7 @@ const handleLogin = async () => {
   overflow: hidden;
   background: var(--login-bg);
   color: var(--login-ink);
-  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--cy-font-sans);
 }
 
 /* ---------- 背景 ---------- */

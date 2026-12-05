@@ -64,7 +64,9 @@
 .icon-profit,
 .icon-message,
 .icon-mail,
-.icon-mail-config {
+.icon-mail-config,
+.icon-shipment,
+.icon-logistics-config {
   display: inline-block;
   width: 1em;
   height: 1em;
@@ -94,7 +96,9 @@
 .icon-profit:before,
 .icon-message:before,
 .icon-mail:before,
-.icon-mail-config:before {
+.icon-mail-config:before,
+.icon-shipment:before,
+.icon-logistics-config:before {
   content: "";
 }
 
@@ -210,4 +214,14 @@
 /* 邮箱配置：收件箱（feather inbox） */
 .icon-mail-config {
   --cyxy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='22 12 16 12 14 15 10 15 8 12 2 12'/%3E%3Cpath d='M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z'/%3E%3C/svg%3E");
+}
+
+/* 货件动态：定位轨迹（feather navigation） */
+.icon-shipment {
+  --cyxy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='3 11 22 2 13 21 11 13 3 11'/%3E%3C/svg%3E");
+}
+
+/* 物流配置：滑块参数（feather sliders） */
+.icon-logistics-config {
+  --cyxy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='4' y1='21' x2='4' y2='14'/%3E%3Cline x1='4' y1='10' x2='4' y2='3'/%3E%3Cline x1='12' y1='21' x2='12' y2='12'/%3E%3Cline x1='12' y1='8' x2='12' y2='3'/%3E%3Cline x1='20' y1='21' x2='20' y2='16'/%3E%3Cline x1='20' y1='12' x2='20' y2='3'/%3E%3Cline x1='1' y1='14' x2='7' y2='14'/%3E%3Cline x1='9' y1='8' x2='15' y2='8'/%3E%3Cline x1='17' y1='16' x2='23' y2='16'/%3E%3C/svg%3E");
 }

@@ -31,6 +31,9 @@ const SystemMenu = () => import("@/views/system/menu/index.vue");
 const SystemMailConfig = () => import("@/views/system/mail-config/index.vue");
 // 消息中心
 const MailList = () => import("@/views/mail/list/index.vue");
+// 物流管理
+const ShipmentList = () => import("@/views/shipment/list/index.vue");
+const LogisticsConfig = () => import("@/views/shipment/config/index.vue");
 
 const route = [
   // 运营工具
@@ -62,6 +65,10 @@ const route = [
 
   // 消息中心
   { path: "/mail/list", name: "MailList", component: MailList },
+
+  // 物流管理
+  { path: "/shipment/list", name: "ShipmentList", component: ShipmentList },
+  { path: "/shipment/config", name: "LogisticsConfig", component: LogisticsConfig },
 
   // 系统管理：url 必须和 sys_menu 里 SYSTEM_USER / SYSTEM_ROLE /
   // SYSTEM_MENU / SYSTEM_MAIL_CONFIG 四条记录的 url 完全一致，否则路由守卫会判成 404。

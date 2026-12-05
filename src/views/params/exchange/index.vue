@@ -7,17 +7,16 @@
       </div>
       <div class="params-head__side">
         <span class="params-count">共 <strong>{{ rows.length }}</strong> 条记录</span>
-        <el-button size="small" :loading="loading" @click="load">刷新</el-button>
+        <el-button :loading="loading" @click="load">刷新</el-button>
         <!-- 同步按钮调后端重新拉外部汇率；后端失败会保留上一次值，页面不会白屏 -->
         <el-button
-          size="small"
           type="primary"
           :loading="syncing"
           @click="handleSync"
         >
           同步最新汇率
         </el-button>
-        <el-button size="small" disabled>编辑</el-button>
+        <el-button disabled>编辑</el-button>
         <span class="params-edit-hint">编辑功能后续版本开放</span>
       </div>
     </div>
@@ -181,7 +180,7 @@ const chartOption = computed(() => {
   const grid = isDark.value ? "#2b2b2b" : "#e5e5e5";
   const surface = isDark.value ? "#1c1c1c" : "#ffffff";
   const ink = isDark.value ? "#ffffff" : "#111111";
-  const hue = isDark.value ? "#8b91f5" : "#626aef";
+  const hue = isDark.value ? "#66b1ff" : "#409eff";
 
   return {
     grid: { left: 68, right: 24, top: 20, bottom: 36 },

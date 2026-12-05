@@ -24,7 +24,7 @@
   --sg-gap: 16px;
   --sg-pad: 20px;
 
-  padding: 8px 12px 20px;
+  padding: var(--cy-page-pad, 0);
   color: var(--sg-text);
 }
 
@@ -59,15 +59,15 @@ html.dark .sys-page {
 }
 .sys-title {
   margin: 0;
-  font-size: 24px;
+  font-size: var(--cy-text-h1, 20px);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 .sys-note {
   margin: 6px 0 0;
-  font-size: 13px;
+  font-size: var(--cy-text-sub, 13px);
   color: var(--sg-muted);
-  line-height: 1.6;
+  line-height: 1.5;
 }
 
 /* 内容卡片：表格 / 树都装在里面 */

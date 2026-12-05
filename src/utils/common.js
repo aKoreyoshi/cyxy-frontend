@@ -12,6 +12,7 @@ import {
   PRODUCT_DRAFT_KEY,
 } from "@/stores/productDraft.js";
 import { useMailStore } from "@/stores/mail.js";
+import { useShipmentNoticeStore } from "@/stores/shipmentNotice.js";
 
 // ==================== 登录 & 存储 ====================
 
@@ -49,11 +50,16 @@ export function removeAllLoginInfo() {
   }
   removeLocalStorage(PRODUCT_DRAFT_KEY);
 
-  // 停止邮件未读轮询并清空当前用户的未读缓存
+  // 停止邮件与货件提醒未读轮询并清空当前用户的未读缓存
   try {
     useMailStore().resetAll();
   } catch (error) {
     console.error("[removeAllLoginInfo] clear mail store", error);
+  }
+  try {
+    useShipmentNoticeStore().resetAll();
+  } catch (error) {
+    console.error("[removeAllLoginInfo] clear shipment notice store", error);
   }
 
   cookies.remove("Authorization");

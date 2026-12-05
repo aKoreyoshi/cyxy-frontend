@@ -548,9 +548,10 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .mail-page {
+  padding: var(--cy-page-pad, 0);
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--cy-page-gap, 16px);
 }
 
 .mail-header {
@@ -570,13 +571,13 @@ onMounted(async () => {
 
 .mail-header__title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--cy-text-h1, 20px);
   font-weight: 600;
   color: var(--el-text-color-primary);
 }
 
 .mail-header__meta {
-  font-size: 12px;
+  font-size: var(--cy-text-meta, 12px);
   color: var(--el-text-color-secondary);
   font-variant-numeric: tabular-nums;
 }
