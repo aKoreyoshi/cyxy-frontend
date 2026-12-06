@@ -25,6 +25,7 @@
            type="primary" 全部原样保留，功能零改动。
       -->
       <div class="page-brand__actions">
+        <el-button @click="handleGoRecords">测算记录</el-button>
         <el-button type="primary" @click="handleReset"
           >重置为示例数据</el-button
         >
@@ -824,12 +825,26 @@
     <!-- 底部只留「方案名称 + 保存测算」：重置 / 清空已移到顶部关联产品条最右侧 -->
     <el-row :gutter="16">
       <el-col :span="24" class="footer-bar">
+        <span class="footer-bar__label">
+          <span class="footer-bar__required">*</span>方案名称
+        </span>
         <el-input
+          ref="planNameInputRef"
           v-model="planName"
-          placeholder="方案名称（可选），如：CYXY-001 售价 $18.99 方案"
+          maxlength="128"
+          placeholder="请输入方案名称（必填），关联产品时自动生成 产品编号_日期_时间"
           class="footer-bar__name"
           clearable
+          @input="handlePlanNameInput"
+          @clear="handlePlanNameClear"
         />
+        <el-button
+          v-if="selectedProductId"
+          plain
+          @click="handleRegeneratePlanName"
+        >
+          生成默认名
+        </el-button>
         <el-button type="success" :loading="saving" @click="handleSave"
           >保存测算</el-button
         >
@@ -858,6 +873,7 @@ import {
   getProductOptions,
   getProductPrefill,
   getReturnFee,
+  getProfitRecordDetail,
 } from "@/api/profit.js";
 // 关联产品时后端若仍是旧进程（返回的 DTO 缺单件头程字段），用它兜底取产品档案原始费用
 import { getProductDetail } from "@/api/product.js";
@@ -869,7 +885,7 @@ import {
 // 与「全局参数」页共用同一个时间格式化，保证两处「更新于」显示格式一致
 import { formatRateTime } from "@/views/params/columns.js";
 
-const { route, getRouteParams, removeRouteParams } = useCommon();
+const { route, toPage, getRouteParams, removeRouteParams } = useCommon();
 
 /* ================================================================
    草稿恢复：把表单 / 方案名 / 关联产品从 Pinia 取回来，不再用局部 ref
@@ -902,7 +918,59 @@ const {
   productOptions,
   exchangeRateManual,
   returnFeeManual,
+  planNameManual,
 } = storeToRefs(draft);
+
+const planNameInputRef = ref(null);
+
+/** 按北京时间格式化默认方案名：产品编号_YYYYMMDD_HHmm */
+const buildDefaultPlanName = (productNo) => {
+  if (!productNo) return "";
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const y = now.getFullYear();
+  const m = pad(now.getMonth() + 1);
+  const d = pad(now.getDate());
+  const hh = pad(now.getHours());
+  const mm = pad(now.getMinutes());
+  return `${productNo}_${y}${m}${d}_${hh}${mm}`;
+};
+
+/** 从下拉选项 label（「产品编号 中文名」）解析产品编号 */
+const resolveSelectedProductNo = (productId) => {
+  const opt = (productOptions.value || []).find(
+    (o) => String(o.value) === String(productId)
+  );
+  if (!opt?.label) return "";
+  return String(opt.label).trim().split(/\s+/)[0] || "";
+};
+
+const applyDefaultPlanNameIfNeeded = (productId, force = false) => {
+  if (!productId) return;
+  if (!force && planNameManual.value && planName.value?.trim()) return;
+  const productNo = resolveSelectedProductNo(productId);
+  if (productNo) {
+    planName.value = buildDefaultPlanName(productNo);
+    planNameManual.value = false;
+  }
+};
+
+const handlePlanNameInput = (val) => {
+  planNameManual.value = Boolean(val && val.trim());
+};
+
+const handlePlanNameClear = () => {
+  planNameManual.value = false;
+};
+
+const handleRegeneratePlanName = () => {
+  if (!selectedProductId.value) return;
+  applyDefaultPlanNameIfNeeded(selectedProductId.value, true);
+};
+
+const handleGoRecords = () => {
+  toPage("ProfitRecords");
+};
 
 const result = computed(() => calculate(form.value));
 
@@ -1092,12 +1160,22 @@ const searchProducts = async (keyword) => {
 
 /** 选中产品：调后端 prefill 回填（佣金类目故意不带出，每轮手选） */
 const handleProductChange = async (id) => {
-  if (!id) return; // 清除选择：只解除关联，表单数值保留供继续微调
+  if (!id) {
+    // 清除选择：只解除关联，表单数值保留供继续微调；若方案名是自动生成的则一并清空
+    if (!planNameManual.value) {
+      planName.value = "";
+    }
+    return;
+  }
+  applyDefaultPlanNameIfNeeded(id, false);
   prefillLoading.value = true;
   try {
     const data = await getProductPrefill(id);
-    console.log("product", data);
     await applyPrefill(data, id);
+    // 若下拉里尚未解析到产品编号（如刚跳转进来），再补一次默认方案名
+    if (!planName.value?.trim()) {
+      applyDefaultPlanNameIfNeeded(id, false);
+    }
     ElMessage.success("已带出产品信息，请补选佣金类目等手填项后测算");
   } catch (e) {
     /* ignore */
@@ -1199,6 +1277,12 @@ const applyPrefill = async (data, productId) => {
 /** 保存测算：事务写方案 + 结果快照；选中产品时后端同步 upsert 该产品的 FBA 费用 */
 const handleSave = async () => {
   const f = form.value;
+  const trimmedName = planName.value?.trim() || "";
+  if (!trimmedName) {
+    ElMessage.warning("请先填写方案名称再保存");
+    planNameInputRef.value?.focus?.();
+    return;
+  }
   if (!f.salePriceUsd) {
     ElMessage.warning("请先填写售价再保存");
     return;
@@ -1213,7 +1297,7 @@ const handleSave = async () => {
     //    与后端 DTO、profit_plan 存储口径一致；返回值里的比率才是小数
     const r = await saveProfit({
       product_id: selectedProductId.value || null,
-      plan_name: planName.value?.trim() || null,
+      plan_name: trimmedName,
       size_unit: f.sizeUnit,
       length: f.length,
       width: f.width,
@@ -1260,6 +1344,120 @@ const handleSave = async () => {
   }
 };
 
+/* ---------- 入口跳转：从「测算记录」一键载入历史方案复算 ---------- */
+const tryEntryLoadRecord = async () => {
+  const params = getRouteParams("ToolsProfitCalculator") || {};
+  const loadResultId = params.loadResultId || route.query.loadResultId;
+  if (!loadResultId) return false;
+  if (params.loadResultId) removeRouteParams("ToolsProfitCalculator");
+
+  prefillLoading.value = true;
+  try {
+    const detail = await getProfitRecordDetail(loadResultId);
+    const plan = detail?.plan;
+    const res = detail?.result;
+    const prod = detail?.product;
+    if (!plan && !res) return false;
+
+    // 1. 回填关联产品（已删除产品不再绑定，按手动试算载入）
+    if (prod && !prod.deleted) {
+      selectedProductId.value = String(prod.id);
+      const opt = {
+        value: String(prod.id),
+        label: `${prod.product_no} ${prod.name_cn || ""}`.trim(),
+      };
+      if (
+        !(productOptions.value || []).some(
+          (o) => String(o.value) === String(opt.value)
+        )
+      ) {
+        productOptions.value = [opt, ...(productOptions.value || [])];
+      }
+      planName.value = buildDefaultPlanName(prod.product_no);
+      planNameManual.value = false;
+    } else {
+      selectedProductId.value = null;
+      planName.value = "";
+      planNameManual.value = false;
+    }
+
+    // 2. 回填表单参数（兼容旧记录缺 first_leg_unit_cost_cny / order_quantity）
+    const numOr = (v, fallback = 0) =>
+      v !== null && v !== undefined && v !== "" ? Number(v) : fallback;
+    const base = createDefaultForm();
+    form.value = {
+      ...base,
+      sizeUnit: plan?.size_unit || "cm",
+      length: numOr(plan?.length, numOr(res?.size_cm_l, 0)),
+      width: numOr(plan?.width, numOr(res?.size_cm_w, 0)),
+      height: numOr(plan?.height, numOr(res?.size_cm_h, 0)),
+      weightKg: numOr(plan?.weight_kg, 0),
+      purchaseCost: numOr(plan?.purchase_cost, numOr(res?.purchase_cost, 0)),
+      adRate: numOr(
+        plan?.ad_rate,
+        res?.ad_rate != null ? Number(res.ad_rate) * 100 : 0
+      ),
+      vatRate: numOr(
+        plan?.vat_rate,
+        res?.vat_rate != null ? Number(res.vat_rate) * 100 : 0
+      ),
+      miscRate: numOr(
+        plan?.misc_rate,
+        res?.misc_rate != null ? Number(res.misc_rate) * 100 : 0
+      ),
+      volumeDivisor: numOr(plan?.volume_divisor, CALC_CONST.volumeDivisor),
+      logisticsProvider: plan?.logistics_provider || "",
+      firstLegPrice: numOr(plan?.first_leg_price, 0),
+      shippingMethod: plan?.shipping_method || "SELF_CARRIER",
+      firstLegMethodCode: plan?.first_leg_method_code || "",
+      shippingTotalFeeUsd: numOr(plan?.shipping_total_fee_usd, 0),
+      totalUnits: numOr(plan?.total_units, 0),
+      firstLegUnitCostCny: numOr(
+        plan?.first_leg_unit_cost_cny,
+        numOr(res?.first_leg_cost_cny, 0)
+      ),
+      orderQuantity: numOr(plan?.order_quantity, numOr(res?.order_quantity, 1)),
+      commissionCategory: plan?.commission_category || "",
+      returnCategory: plan?.return_category || "",
+      returnRate: numOr(
+        plan?.return_rate,
+        res?.return_rate != null ? Number(res.return_rate) * 100 : 0
+      ),
+      returnFeeUsd: numOr(plan?.return_fee_usd, numOr(res?.return_fee_usd, 0)),
+      storageFeeUsd: numOr(plan?.storage_fee_usd, numOr(res?.storage_fee_usd, 0)),
+      inboundConfigFeeUsd: numOr(
+        plan?.inbound_config_fee_usd,
+        numOr(res?.inbound_config_fee_usd, 0)
+      ),
+      monthlyStorageUsd: numOr(
+        plan?.monthly_storage_usd,
+        numOr(res?.monthly_storage_usd, 0)
+      ),
+      salePriceUsd: numOr(plan?.sale_price_usd, numOr(res?.sale_price_usd, 0)),
+      exchangeRate: numOr(
+        plan?.exchange_rate,
+        numOr(res?.exchange_rate, base.exchangeRate)
+      ),
+      targetMargin: numOr(
+        plan?.target_margin,
+        res?.target_margin != null ? Number(res.target_margin) * 100 : 20
+      ),
+      useMinCommission: Number(plan?.use_min_commission) === 1,
+    };
+    // 载入历史快照时锁定汇率与退货费，避免被自动刷新覆盖
+    exchangeRateManual.value = true;
+    returnFeeManual.value = true;
+    ElMessage.success(
+      `已载入历史方案「${plan?.plan_name || plan?.plan_no || loadResultId}」，修改参数后可另存为新方案`
+    );
+    return true;
+  } catch (e) {
+    return false;
+  } finally {
+    prefillLoading.value = false;
+  }
+};
+
 /* ---------- 入口跳转：列表 / 详情页「测算利润」按钮带产品过来 ---------- */
 const tryEntryProduct = async () => {
   // toPage 走 store 传参，URL query 兜底；用完即清，避免下次从菜单进来还带旧参数
@@ -1267,9 +1465,12 @@ const tryEntryProduct = async () => {
   if (params.productId) removeRouteParams("ToolsProfitCalculator");
   const productId = params.productId || route.query.product_id;
   if (!productId) return;
-  if (Number(productId) === Number(selectedProductId.value)) return;
+  if (Number(productId) === Number(selectedProductId.value)) {
+    applyDefaultPlanNameIfNeeded(selectedProductId.value, false);
+    return;
+  }
 
-  selectedProductId.value = Number(productId);
+  selectedProductId.value = String(productId);
   const productName =
     params.productName || decodeURIComponent(route.query.product_name || "");
   if (productName) {
@@ -1283,10 +1484,13 @@ const tryEntryProduct = async () => {
 
 onMounted(async () => {
   searchProducts("");
-  // 先读当前汇率，再走「从列表页带产品进来」的 prefill；
-  // prefill 后端返回的汇率也来自同一个全局参数，两者不会打架
-  await loadLatestExchangeRate();
-  await tryEntryProduct();
+  const loadedFromRecord = await tryEntryLoadRecord();
+  if (!loadedFromRecord) {
+    // 先读当前汇率，再走「从列表页带产品进来」的 prefill；
+    // prefill 后端返回的汇率也来自同一个全局参数，两者不会打架
+    await loadLatestExchangeRate();
+    await tryEntryProduct();
+  }
 });
 
 // 同一个 .vue 被复用不会重新 mount（本项目已知坑），入口再次跳进来靠这里补触发
@@ -1544,6 +1748,12 @@ const handleClear = () => {
   // 让尾程退货费重新按尺寸 / 重量带出，而不是被当成上次手填值保留。
   exchangeRateManual.value = false;
   returnFeeManual.value = false;
+  planNameManual.value = false;
+  if (selectedProductId.value) {
+    applyDefaultPlanNameIfNeeded(selectedProductId.value, true);
+  } else {
+    planName.value = "";
+  }
   loadLatestExchangeRate();
 };
 </script>
@@ -2123,8 +2333,20 @@ const handleClear = () => {
     flex-wrap: wrap;
   }
 
+  .footer-bar__label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    white-space: nowrap;
+  }
+
+  .footer-bar__required {
+    color: var(--el-color-danger);
+    margin-right: 4px;
+  }
+
   .footer-bar__name {
-    width: 320px;
+    width: 380px;
     max-width: 100%;
   }
 

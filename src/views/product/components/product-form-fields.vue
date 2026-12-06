@@ -439,21 +439,22 @@
       <el-col :span="24">
         <el-form-item label="预计送达时间">
           <el-date-picker
-            v-model="form.expected_delivery_date"
-            type="date"
+            v-model="deliveryDateRange"
+            type="daterange"
             value-format="YYYY-MM-DD"
-            placeholder="请选择预计送达日期"
+            range-separator="至"
+            start-placeholder="预计开始日期"
+            end-placeholder="预计结束日期"
             :clearable="!deliveryLocked"
             :disabled="deliveryLocked"
             class="full"
           />
           <!-- 已确认送达：填不了，但要把「怎么解锁」讲清楚，别让人以为系统坏了 -->
           <div class="form-tip" v-if="deliveryLocked">
-            已确认送达，预计送达时间已锁定；需要修改请先到详情页「撤销确认」
+            已确认送达，预计送达时间段已锁定；需要修改请先到详情页「撤销确认」
           </div>
           <div class="form-tip" v-else>
-            填了就是「配送中」；货到后到详情页点「确认送达」判定提前 / 准时 /
-            晚送达
+            选择预计送达时间段即进入「配送中」；在区间内确认送达判为准时，早于开始日为提前、晚于结束日为晚送达
           </div>
         </el-form-item>
       </el-col>
@@ -688,6 +689,25 @@ const currentShippingMethod = computed(
 const deliveryLocked = computed(() => isDelivered(form.value));
 const deliveryStatusInfo = computed(() => getDeliveryStatus(form.value));
 const deliveryDaysText = computed(() => getDeliveryDaysText(form.value));
+
+/** 预计送达时间段双向映射：[expected_delivery_date, expected_delivery_end_date] */
+const deliveryDateRange = computed({
+  get() {
+    const start = form.value?.expected_delivery_date;
+    const end = form.value?.expected_delivery_end_date || start;
+    if (!start && !end) return null;
+    return [start || end, end || start];
+  },
+  set(val) {
+    if (Array.isArray(val) && val.length === 2 && val[0] && val[1]) {
+      form.value.expected_delivery_date = val[0];
+      form.value.expected_delivery_end_date = val[1];
+    } else {
+      form.value.expected_delivery_date = null;
+      form.value.expected_delivery_end_date = null;
+    }
+  },
+});
 const text = (val) =>
   val === null || val === undefined || val === "" ? "--" : val;
 

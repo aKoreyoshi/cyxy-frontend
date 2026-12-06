@@ -1,9 +1,14 @@
 <template>
   <div class="params-page">
     <div class="params-head">
-      <div class="params-head__main">
-        <h1 class="params-title">{{ meta.title }}</h1>
-        <p class="params-note">{{ meta.note }}</p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-commission"></i>
+        </span>
+        <div class="params-head__main">
+          <h1 class="params-title">{{ meta.title }}</h1>
+          <p class="params-note">{{ meta.note }}</p>
+        </div>
       </div>
       <div class="params-head__side">
         <span class="params-count">

@@ -527,7 +527,7 @@ const exchangeOption = computed(() => {
     grid: { left: 8, right: 24, top: 28, bottom: 4, containLabel: true },
     tooltip: {
       trigger: "axis",
-      valueFormatter: (v) => Number(v).toFixed(2),
+      valueFormatter: (v) => Number(v).toFixed(4),
     },
     xAxis: {
       type: "category",
@@ -545,7 +545,7 @@ const exchangeOption = computed(() => {
       type: "value",
       scale: true,
       splitNumber: 4,
-      axisLabel: { formatter: (v) => Number(v).toFixed(2) },
+      axisLabel: { formatter: (v) => Number(v).toFixed(4) },
       // 半透明中性网格线：亮底暗底都能看见，又不抢折线
       splitLine: {
         lineStyle: { color: "rgba(128,128,128,0.15)", type: "dashed" },
@@ -575,8 +575,8 @@ const exchangeOption = computed(() => {
                   distance: 10,
                   // 整张标签左移一个身位：右边缘不再越过画布右边界，
                   // 同时视觉上仍是「挂在末点左上方」，和参考图一致
-                  offset: [-20, 0],
-                  formatter: Number(rate).toFixed(2),
+                  offset: [-26, 0],
+                  formatter: Number(rate).toFixed(4),
                   color: "#000000",
                   backgroundColor: "#b4ff39",
                   padding: [5, 9],

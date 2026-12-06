@@ -1,9 +1,14 @@
 <template>
   <div class="params-page">
     <div class="params-head">
-      <div class="params-head__main">
-        <h1 class="params-title">{{ meta.title }}</h1>
-        <p class="params-note">{{ meta.note }}</p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-exchange"></i>
+        </span>
+        <div class="params-head__main">
+          <h1 class="params-title">{{ meta.title }}</h1>
+          <p class="params-note">{{ meta.note }}</p>
+        </div>
       </div>
       <div class="params-head__side">
         <span class="params-count">共 <strong>{{ rows.length }}</strong> 条记录</span>
@@ -79,11 +84,11 @@
       </div>
     </div>
 
-    <!-- 逐条记录：与图表共用同一份 rows，不另查一次 -->
+    <!-- 逐条记录：与图表共用同一份 rows（图表保持升序，表格按业务日期降序 + 分页） -->
     <div class="params-panel">
       <div class="params-panel__head">
         <h2 class="params-panel__title">汇率记录</h2>
-        <span class="params-panel__meta">按业务日期升序</span>
+        <span class="params-panel__meta">按业务日期降序</span>
       </div>
 
       <div v-if="loading" class="params-skeleton">
@@ -97,13 +102,27 @@
         </div>
       </div>
 
-      <RhTable v-else :table-data="tableData" border>
-        <template #empty>
-          <div class="params-empty">
-            还没有汇率记录。按业务日期一天一条导入后，表格与趋势图会同时出现。
-          </div>
-        </template>
-      </RhTable>
+      <template v-else>
+        <RhTable :table-data="tableData" border>
+          <template #empty>
+            <div class="params-empty">
+              还没有汇率记录。按业务日期一天一条导入后，表格与趋势图会同时出现。
+            </div>
+          </template>
+        </RhTable>
+
+        <div v-if="descRows.length > 0" class="exchange-pager">
+          <el-pagination
+            v-model:current-page="pageNumber"
+            v-model:page-size="pageSize"
+            :total="descRows.length"
+            :page-sizes="[10, 20, 50]"
+            layout="total, sizes, prev, pager, next"
+            background
+            @size-change="pageNumber = 1"
+          />
+        </div>
+      </template>
 
       <div class="params-source">数据来源：{{ meta.source }}</div>
     </div>
@@ -138,6 +157,8 @@ const rows = ref([]);
 const loading = ref(false);
 const error = ref("");
 const lastLoadedAt = ref("");
+const pageNumber = ref(1);
+const pageSize = ref(10);
 
 // 「当前生效汇率」单独存：它来自全局参数，趋势表 rows 只负责最高/最低/曲线
 const currentRate = ref(null);
@@ -168,9 +189,21 @@ const period = computed(() =>
 const fixed = (v, digits) =>
   v === null || v === undefined || v === "" ? "--" : Number(v).toFixed(digits);
 
+// 表格独立按业务日期降序（最新在最上面），不改动原始升序 rows，上方折线图时间轴完全不受影响
+const descRows = computed(() =>
+  [...rows.value].sort((a, b) =>
+    String(b.rate_date || "").localeCompare(String(a.rate_date || ""))
+  )
+);
+
+const pagedRows = computed(() => {
+  const start = (pageNumber.value - 1) * pageSize.value;
+  return descRows.value.slice(start, start + pageSize.value);
+});
+
 const tableData = computed(() => ({
   columns: columns.map(({ format, ...rest }) => rest),
-  data: formatRows(rows.value, columns),
+  data: formatRows(pagedRows.value, columns),
 }));
 
 /* 一条 2px 直线、不平滑、无点标记、无面积填充、无图例；
@@ -254,6 +287,7 @@ const load = async () => {
     const res = await getExchangeRates();
     if (!Array.isArray(res)) throw new Error("接口返回格式异常");
     rows.value = res;
+    pageNumber.value = 1;
     lastLoadedAt.value = new Date().toLocaleTimeString("zh-CN", {
       hour: "2-digit",
       minute: "2-digit",
@@ -286,3 +320,11 @@ const handleSync = async () => {
 
 onMounted(load);
 </script>
+
+<style scoped>
+.exchange-pager {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

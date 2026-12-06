@@ -204,19 +204,46 @@ export function getDeliveryDaysText(row) {
 }
 
 /**
- * 确认前的预判：拿预计送达日期与「今天」比，算出会判成什么结果。
+ * 预计送达时间段展示文案：
+ * - 起止不同：2026-12-20 至 2026-12-25
+ * - 起止同日或仅填单日：2026-12-20
+ * - 未填写：空串
+ */
+export function formatDeliveryRange(row) {
+  const start = row?.expected_delivery_date ? String(row.expected_delivery_date).slice(0, 10) : "";
+  const end = row?.expected_delivery_end_date ? String(row.expected_delivery_end_date).slice(0, 10) : "";
+  if (!start && !end) return "";
+  if (start && end && start !== end) return `${start} 至 ${end}`;
+  return start || end;
+}
+
+/**
+ * 确认前的预判：拿预计送达时间段 [startDate, endDate] 与「今天」比，算出会判成什么结果。
+ * 口径与后端 ProductService.confirmDelivery 严格一致：
+ * - today < start  → EARLY（负数）
+ * - start <= today <= end → ON_TIME（0）
+ * - today > end    → LATE（正数）
  * 只在确认弹窗里给用户看，真正入库的判定以后端时间为准。
- * @param {String} expectedDate "YYYY-MM-DD"
+ * @param {String} expectedStart "YYYY-MM-DD"
+ * @param {String|null} expectedEnd "YYYY-MM-DD"，为空时视为单日（等于 expectedStart）
  * @param {Date} now 默认取当前时间，便于测试
  */
-export function previewDeliveryResult(expectedDate, now = new Date()) {
-  if (!expectedDate) return null;
+export function previewDeliveryResult(expectedStart, expectedEnd = null, now = new Date()) {
+  const startStr = expectedStart || expectedEnd;
+  if (!startStr) return null;
+  const endStr = expectedEnd || startStr;
   // 按自然日比较：两边都归到当天 00:00，避免时分秒影响天数差
-  const expected = new Date(`${String(expectedDate).slice(0, 10)}T00:00:00`);
+  const start = new Date(`${String(startStr).slice(0, 10)}T00:00:00`);
+  const end = new Date(`${String(endStr).slice(0, 10)}T00:00:00`);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (Number.isNaN(expected.getTime())) return null;
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null;
 
-  const days = Math.round((today - expected) / 86400000);
+  let days = 0;
+  if (today < start) {
+    days = Math.round((today - start) / 86400000);
+  } else if (today > end) {
+    days = Math.round((today - end) / 86400000);
+  }
   const code = days < 0 ? "EARLY" : days > 0 ? "LATE" : "ON_TIME";
   return {
     days,

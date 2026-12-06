@@ -2,11 +2,16 @@
   <div class="sys-page">
     <!-- 页头：说明里写清「只有超管能进」，避免另外两个人疑惑入口在哪 -->
     <div class="sys-head">
-      <div>
-        <h1 class="sys-title">用户管理</h1>
-        <p class="sys-note">
-          创建账号、分配角色、停用或重置密码。本页仅超级管理员可见，改完立即生效。
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-system-user"></i>
+        </span>
+        <div>
+          <h1 class="sys-title">用户管理</h1>
+          <p class="sys-note">
+            创建账号、分配角色、停用或重置密码。本页仅超级管理员可见，改完立即生效。
+          </p>
+        </div>
       </div>
       <div class="sys-head__side">
         <el-button :loading="loading" @click="load">刷新</el-button>

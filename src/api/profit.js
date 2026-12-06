@@ -68,3 +68,79 @@ export const getReturnFee = (tierCode, billWeightLb) => {
     params: { tierCode, billWeightLb },
   });
 };
+
+/* ================================================================
+   利润测算记录台账接口（/api/profit/records/*）
+   ================================================================ */
+
+/** 混合树形列表：产品聚合父节点 + 未关联同级独立节点 */
+export const getProfitRecordTree = params => {
+  return request({
+    url: "/api/profit/records/tree",
+    method: "get",
+    params,
+  });
+};
+
+/** 单条测算记录完整详情（输入快照 + 结果快照 + 产品摘要） */
+export const getProfitRecordDetail = resultId => {
+  return request({
+    url: "/api/profit/records/detail",
+    method: "get",
+    params: { resultId },
+  });
+};
+
+/** 单条/批量关联、合并或更换目标产品 */
+export const bindProfitRecordsProduct = data => {
+  return request({
+    url: "/api/profit/records/bind-product",
+    method: "post",
+    data,
+  });
+};
+
+/** 解除产品关联（移回未关联） */
+export const unbindProfitRecordsProduct = resultIds => {
+  return request({
+    url: "/api/profit/records/unbind-product",
+    method: "post",
+    data: { result_ids: resultIds },
+  });
+};
+
+/** 编辑方案名称与备注 */
+export const renameProfitRecord = data => {
+  return request({
+    url: "/api/profit/records/rename",
+    method: "post",
+    data,
+  });
+};
+
+/** 软删除测算记录（单条或批量） */
+export const deleteProfitRecords = resultIds => {
+  return request({
+    url: "/api/profit/records/delete",
+    method: "post",
+    data: { result_ids: resultIds },
+  });
+};
+
+/** 同产品多方案横向对比（2~5 条） */
+export const compareProfitRecords = resultIds => {
+  return request({
+    url: "/api/profit/records/compare",
+    method: "post",
+    data: { result_ids: resultIds },
+  });
+};
+
+/** 查询单个产品的测算次数与最近测算概览 */
+export const getProductProfitCount = productId => {
+  return request({
+    url: "/api/profit/records/count-by-product",
+    method: "get",
+    params: { productId },
+  });
+};

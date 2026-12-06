@@ -2,9 +2,14 @@
   <div class="params-page">
     <!-- 名词标题 + 一句数据口径说明；右侧是真实动作与记录数，不是 KPI 卡片 -->
     <div class="params-head">
-      <div class="params-head__main">
-        <h1 class="params-title">{{ meta.title }}</h1>
-        <p class="params-note">{{ meta.note }}</p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont" :class="typeIcon"></i>
+        </span>
+        <div class="params-head__main">
+          <h1 class="params-title">{{ meta.title }}</h1>
+          <p class="params-note">{{ meta.note }}</p>
+        </div>
       </div>
       <div class="params-head__side">
         <span class="params-count"
@@ -95,6 +100,14 @@ const route = useRoute();
 
 // 6 个路由复用本组件，type 直接取 path 末段，与后端白名单一致
 const type = computed(() => route.path.split("/").pop());
+const TYPE_ICON_MAP = {
+  "return-threshold": "icon-return",
+  "size-tier": "icon-size",
+  "first-leg": "icon-truck",
+  "step-rate": "icon-oversize",
+  "sys-config": "icon-settings",
+};
+const typeIcon = computed(() => TYPE_ICON_MAP[type.value] || "icon-params");
 const meta = computed(
   () => DICT_META[type.value] || { title: "参数列表", source: "-", note: "" }
 );

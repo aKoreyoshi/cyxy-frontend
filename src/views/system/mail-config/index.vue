@@ -2,11 +2,16 @@
   <div class="mail-config-page" v-loading="loading">
     <!-- 页面标题 -->
     <div class="mc-header">
-      <div>
-        <h1 class="mc-header__title">邮箱配置</h1>
-        <p class="mc-header__sub">
-          配置网易 163 邮箱 IMAP 接入参数、定时增量同步策略与接收白名单过滤规则（仅超级管理员可见）
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-mail-config"></i>
+        </span>
+        <div>
+          <h1 class="mc-header__title">邮箱配置</h1>
+          <p class="mc-header__sub">
+            配置网易 163 邮箱 IMAP 接入参数、定时增量同步策略与接收白名单过滤规则（仅超级管理员可见）
+          </p>
+        </div>
       </div>
       <div class="mc-header__actions">
         <el-button :loading="testing" @click="handleTestConnection">

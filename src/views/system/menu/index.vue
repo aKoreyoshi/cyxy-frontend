@@ -1,11 +1,16 @@
 <template>
   <div class="sys-page">
     <div class="sys-head">
-      <div>
-        <h1 class="sys-title">菜单管理</h1>
-        <p class="sys-note">
-          调整侧边栏名称、排序、层级与显示状态。一期只开放改名与新建「分组目录」，页面路径由代码注册，不能在这里凭空新建。
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-system-menu"></i>
+        </span>
+        <div>
+          <h1 class="sys-title">菜单管理</h1>
+          <p class="sys-note">
+            调整侧边栏名称、排序、层级与显示状态。一期只开放改名与新建「分组目录」，页面路径由代码注册，不能在这里凭空新建。
+          </p>
+        </div>
       </div>
       <div class="sys-head__side">
         <el-button :loading="loading" @click="load">刷新</el-button>

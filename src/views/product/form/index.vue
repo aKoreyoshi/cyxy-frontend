@@ -3,6 +3,9 @@
     <el-card shadow="never" class="block-card">
       <template #header>
         <div class="card-header">
+          <span class="cy-page-mark" aria-hidden="true">
+            <i class="iconfont icon-product-add"></i>
+          </span>
           <span class="card-title">录入产品信息</span>
           <span class="card-sub"
             >字段与数据库 product 表一一对应，带 * 为必填</span
@@ -73,8 +76,9 @@ const createDefaultForm = () => ({
   shipping_total_fee_usd: null, // 仅亚马逊SEND：当前产品的配送费（$），不是整票费用
   total_units: null, // 当前产品的总数量（件），不记单票货件总数
   shipping_total_fee_cny: null, // 仅自己选择承运人：当前产品的配送费（￥），与头程单价同组
-  // 预计送达时间：填了就是「配送中」；实际送达时间与状态由「确认送达」写入，前端不传
+  // 预计送达时间段：填了就是「配送中」；实际送达时间与状态由「确认送达」写入，前端不传
   expected_delivery_date: null,
+  expected_delivery_end_date: null,
   tariff_fee: null,
   list_price_usd: null,
   competitor_price_usd: null,

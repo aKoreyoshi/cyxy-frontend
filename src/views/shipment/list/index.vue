@@ -2,14 +2,19 @@
   <div class="sl-page">
     <!-- 页头 -->
     <div class="sl-header">
-      <div>
-        <h1 class="sl-header__title">货件动态</h1>
-        <p class="sl-header__sub">
-          追踪亚马逊 FBA 头程货代与尾程快递全链路物流动态，自动识别异常、滞留与延误风险
-          <span v-if="summary.last_sync_time" class="sl-sync-meta tabular-nums">
-            · 最近同步：{{ formatDateTime(summary.last_sync_time) }}
-          </span>
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-shipment"></i>
+        </span>
+        <div>
+          <h1 class="sl-header__title">货件动态</h1>
+          <p class="sl-header__sub">
+            追踪亚马逊 FBA 头程货代与尾程快递全链路物流动态，自动识别异常、滞留与延误风险
+            <span v-if="summary.last_sync_time" class="sl-sync-meta tabular-nums">
+              · 最近同步：{{ formatDateTime(summary.last_sync_time) }}
+            </span>
+          </p>
+        </div>
       </div>
       <div v-if="canEdit" class="sl-header__actions">
         <el-button :loading="syncingAll" @click="handleSyncAll">

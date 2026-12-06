@@ -33,6 +33,8 @@ export const useProfitCalculatorStore = defineStore("profitCalculator", {
     // 会把用户手填的汇率 / 尾程退货费冲掉（具体拦截见 index.vue）。
     exchangeRateManual: false,
     returnFeeManual: false,
+    // 方案名称是否已被用户手动编辑过：未手改时，选关联产品自动填充「产品编号_日期_时间」
+    planNameManual: false,
   }),
   actions: {
     /**
@@ -59,6 +61,7 @@ export const useProfitCalculatorStore = defineStore("profitCalculator", {
       "productOptions",
       "exchangeRateManual",
       "returnFeeManual",
+      "planNameManual",
     ],
   },
 });

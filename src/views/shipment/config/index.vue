@@ -2,11 +2,16 @@
   <div class="lc-page" v-loading="loading">
     <!-- 页面标题 -->
     <div class="lc-header">
-      <div>
-        <h1 class="lc-header__title">物流配置</h1>
-        <p class="lc-header__sub">
-          管理 17TRACK 轨迹查询 API、常用头程货代与尾程承运商编码，以及二期 Amazon SP-API 预留集成
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-logistics-config"></i>
+        </span>
+        <div>
+          <h1 class="lc-header__title">物流配置</h1>
+          <p class="lc-header__sub">
+            管理 17TRACK 轨迹查询 API、常用头程货代与尾程承运商编码，以及二期 Amazon SP-API 预留集成
+          </p>
+        </div>
       </div>
       <div v-if="activeTab === 'track17' && canEdit" class="lc-header__actions">
         <el-button :loading="testing" @click="handleTestConnection">

@@ -566,4 +566,112 @@ html.dark .cy-sidebar-popup .el-menu--popup .el-menu-item.is-active {
   }
 }
 
+/* ---------------------------------------------------------------------------
+ * 9. 侧栏外层分组标题 + 独立激活胶囊 + View Transitions 动效（2026-12-07）
+ *    - 同父级目录子菜单共用同一 view-transition-name → 胶囊平滑上下滑动；
+ *    - 跨目录或跨分组名称不同 → 胶囊优雅淡入淡出；
+ *    - html 关闭根节点过渡，确保右侧内容区不产生整屏闪烁。
+ * ------------------------------------------------------------------------- */
+.layout-aside.cy-sidebar-card .cy-nav-group-label {
+  list-style: none;
+  padding: 14px 16px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  color: var(--cy-sidebar-ink-muted);
+  user-select: none;
+  pointer-events: none;
+}
+
+.layout-aside.cy-sidebar-card .cy-nav-group-label.is-first {
+  padding-top: 2px;
+}
+
+/* 折叠态：隐藏分组文字，非首组显示居中 24px 发丝分割线 */
+.layout-aside.cy-sidebar-card.fold .cy-nav-group-label {
+  padding: 8px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.layout-aside.cy-sidebar-card.fold .cy-nav-group-label.is-first {
+  display: none;
+}
+
+.layout-aside.cy-sidebar-card.fold .cy-nav-group-label__text {
+  display: none;
+}
+
+.layout-aside.cy-sidebar-card.fold .cy-nav-group-label:not(.is-first)::after {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 1px;
+  background-color: var(--cy-sidebar-line);
+}
+
+/* 独立激活胶囊背景层：承载圆角灰底与左侧 3px 主色竖条，文字与图标浮于 z-index: 1 之上不变形 */
+.layout-aside.cy-sidebar-card .el-menu-item.is-active:has(.cy-nav-pill),
+html.dark .layout-aside.cy-sidebar-card .el-menu-item.is-active:has(.cy-nav-pill) {
+  background-color: transparent !important;
+}
+
+.layout-aside.cy-sidebar-card .el-menu-item.is-active:has(.cy-nav-pill)::before {
+  display: none;
+}
+
+.layout-aside.cy-sidebar-card .cy-nav-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--cy-sidebar-radius);
+  background-color: var(--cy-sidebar-surface-raised);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.layout-aside.cy-sidebar-card .cy-nav-pill::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  margin-top: -9px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--cy-sidebar-accent-ink);
+}
+
+.layout-aside.cy-sidebar-card .cy-nav-item-fg {
+  position: relative;
+  z-index: 1;
+}
+
+/* View Transitions 隔离与缓动：只过渡侧栏激活胶囊，绝不把整页内容卡卷入淡入淡出 */
+html {
+  view-transition-name: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 180ms;
+  animation-timing-function: ease;
+  height: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+
 

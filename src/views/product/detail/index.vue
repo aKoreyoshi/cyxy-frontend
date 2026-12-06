@@ -3,6 +3,9 @@
     <el-card shadow="never" class="block-card" v-loading="loading">
       <template #header>
         <div class="card-header">
+          <span class="cy-page-mark" aria-hidden="true">
+            <i class="iconfont icon-chanpin"></i>
+          </span>
           <span class="card-title">产品详细信息</span>
           <span class="card-sub" v-if="detail.product_no"
             >编号 {{ detail.product_no }}</span
@@ -17,6 +20,13 @@
               <el-button icon="TrendCharts" @click="handleProfit"
                 >测算利润</el-button
               >
+              <el-button icon="Document" @click="handleProfitRecords">
+                测算记录{{
+                  profitCountInfo.calc_count > 0
+                    ? ` (${profitCountInfo.calc_count})`
+                    : ""
+                }}
+              </el-button>
               <el-button icon="Back" @click="handleBack"
                 >返回列表</el-button
               >
@@ -186,7 +196,7 @@
             {{ detail.total_units == null ? "--" : `${detail.total_units} 件` }}
           </el-descriptions-item>
           <el-descriptions-item label="预计送达时间">
-            {{ text(detail.expected_delivery_date) }}
+            {{ text(formatDeliveryRange(detail)) }}
             <span v-if="delivered" class="lock-tip">已锁定</span>
           </el-descriptions-item>
           <el-descriptions-item label="配送状态">
@@ -334,6 +344,7 @@ import {
   cancelDelivery,
 } from "@/api/product.js";
 import { getShipmentsByProduct } from "@/api/shipment.js";
+import { getProductProfitCount } from "@/api/profit.js";
 import {
   productStatusMap,
   firstLegMethodMap,
@@ -347,6 +358,7 @@ import {
   isDelivered,
   getDeliveryStatus,
   getDeliveryDaysText,
+  formatDeliveryRange,
   previewDeliveryResult,
 } from "../options.js";
 import { PRODUCT_FORM_RULES } from "../rules.js";
@@ -409,6 +421,7 @@ const fn_getDetail = (id, autoEdit = false) => {
       resetDetail(res || {});
       // 从列表「修改」进来时直接进入编辑态
       if (autoEdit) handleEdit();
+      loadProfitCount(id);
     })
     .finally(() => {
       loading.value = false;
@@ -455,11 +468,30 @@ const handleBack = () => {
   toPage("ProductList");
 };
 
+const profitCountInfo = ref({ calc_count: 0 });
+const loadProfitCount = async (id) => {
+  if (!id) return;
+  try {
+    const res = await getProductProfitCount(id);
+    profitCountInfo.value = res || { calc_count: 0 };
+  } catch (e) {
+    profitCountInfo.value = { calc_count: 0 };
+  }
+};
+
 // 测算利润：带当前产品跳计算器页，自动选中并带出已有信息
 const handleProfit = () => {
   toPage("ToolsProfitCalculator", {
     productId: detail.id,
     productName: `${detail.product_no} ${detail.name_cn}`,
+  });
+};
+
+// 查看该产品的历史测算记录
+const handleProfitRecords = () => {
+  toPage("ProfitRecords", {
+    productId: detail.id,
+    productNo: detail.product_no,
   });
 };
 
@@ -476,14 +508,18 @@ const deliveryDaysText = computed(() => getDeliveryDaysText(detail));
  * 这一步不可逆（要改就得撤销），所以弹窗里必须显示「会判成什么样」
  */
 const handleConfirmDelivery = () => {
-  const preview = previewDeliveryResult(detail.expected_delivery_date);
+  const preview = previewDeliveryResult(
+    detail.expected_delivery_date,
+    detail.expected_delivery_end_date
+  );
   if (!preview) {
     ElMessage.warning("请先填写预计送达时间");
     return;
   }
+  const rangeText = formatDeliveryRange(detail);
 
   ElMessageBox.confirm(
-    `预计送达 ${detail.expected_delivery_date}，按今天（北京时间）判定为「${preview.statusName}」，${preview.text}。确认后预计送达时间将锁定，如需修改请先撤销确认。`,
+    `预计送达 ${rangeText}，按今天（北京时间）判定为「${preview.statusName}」，${preview.text}。确认后预计送达时间段将锁定，如需修改请先撤销确认。`,
     "确认送达",
     {
       type: "warning",

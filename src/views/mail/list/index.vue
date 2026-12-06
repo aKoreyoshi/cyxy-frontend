@@ -2,15 +2,20 @@
   <div class="mail-page">
     <!-- 顶部标题与操作栏（严格按约定：不放「邮箱配置」按钮，后台配置统一在系统管理） -->
     <div class="mail-header">
-      <div class="mail-header__left">
-        <h1 class="mail-header__title">邮件列表</h1>
-        <span class="mail-header__meta">
-          <template v-if="mailStore.accountName">{{ mailStore.accountName }} · </template>
-          <template v-if="mailStore.lastSyncTime">
-            上次同步 {{ formatDateTime(mailStore.lastSyncTime) }}
-          </template>
-          <template v-else>尚未同步</template>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-mail"></i>
         </span>
+        <div class="mail-header__left">
+          <h1 class="mail-header__title">邮件列表</h1>
+          <span class="mail-header__meta">
+            <template v-if="mailStore.accountName">{{ mailStore.accountName }} · </template>
+            <template v-if="mailStore.lastSyncTime">
+              上次同步 {{ formatDateTime(mailStore.lastSyncTime) }}
+            </template>
+            <template v-else>尚未同步</template>
+          </span>
+        </div>
       </div>
 
       <div class="mail-header__actions">

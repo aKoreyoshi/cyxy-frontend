@@ -66,7 +66,8 @@
 .icon-mail,
 .icon-mail-config,
 .icon-shipment,
-.icon-logistics-config {
+.icon-logistics-config,
+.icon-records {
   display: inline-block;
   width: 1em;
   height: 1em;
@@ -98,7 +99,8 @@
 .icon-mail:before,
 .icon-mail-config:before,
 .icon-shipment:before,
-.icon-logistics-config:before {
+.icon-logistics-config:before,
+.icon-records:before {
   content: "";
 }
 
@@ -224,4 +226,36 @@
 /* 物流配置：滑块参数（feather sliders） */
 .icon-logistics-config {
   --cyxy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='4' y1='21' x2='4' y2='14'/%3E%3Cline x1='4' y1='10' x2='4' y2='3'/%3E%3Cline x1='12' y1='21' x2='12' y2='12'/%3E%3Cline x1='12' y1='8' x2='12' y2='3'/%3E%3Cline x1='20' y1='21' x2='20' y2='16'/%3E%3Cline x1='20' y1='12' x2='20' y2='3'/%3E%3Cline x1='1' y1='14' x2='7' y2='14'/%3E%3Cline x1='9' y1='8' x2='15' y2='8'/%3E%3Cline x1='17' y1='16' x2='23' y2='16'/%3E%3C/svg%3E");
+}
+
+/* 测算记录：剪贴板清单（feather clipboard-list） */
+.icon-records {
+  --cyxy-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2'/%3E%3Crect x='9' y='3' width='6' height='4' rx='1'/%3E%3Cpath d='M9 12h6'/%3E%3Cpath d='M9 16h4'/%3E%3C/svg%3E");
+}
+
+/* ===== 全站页面顶部小标题 Logo 方块（与利润测算页头同源视觉） =====
+   荧光绿底 --neon + 纯黑图标 --neon-on，亮暗主题恒定，直接复用 iconfont 中的业务图标 */
+.cy-head-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.cy-page-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--neon, #b4ff39);
+  color: var(--neon-on, #000000);
+  flex-shrink: 0;
+}
+
+.cy-page-mark .iconfont {
+  font-size: 20px;
+  color: var(--neon-on, #000000);
+  vertical-align: 0;
 }

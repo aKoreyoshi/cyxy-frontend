@@ -5,6 +5,9 @@
     <!-- 工具栏 -->
     <div class="pl-toolbar">
       <div class="pl-toolbar__left">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-product-list"></i>
+        </span>
         <span class="pl-title">产品列表</span>
         <span class="pl-count">共 {{ tableData.pages.total }} 条</span>
       </div>
@@ -124,17 +127,31 @@
         </span>
       </template>
 
-      <!-- 配送状态：状态标签 + 天数差（提前 2 天 / 准时 / 晚 3 天）
+      <!-- 配送状态：状态标签（悬停展示预计送达时间段）+ 天数差（提前 2 天 / 准时 / 晚 3 天）
            未确认且已填预计送达时间时，这里直接给「确认送达」，不用再点进详情页 -->
       <template #delivery_status="{ scope }">
         <span class="pl-delivery">
-          <el-tag
-            :type="getDeliveryStatus(scope.row).tag"
-            effect="light"
-            size="small"
-          >
-            {{ getDeliveryStatus(scope.row).name }}
-          </el-tag>
+          <el-tooltip placement="top" :show-after="120">
+            <template #content>
+              <div class="pl-delivery-tip">
+                <template v-if="formatDeliveryRange(scope.row)">
+                  <div>预计送达：{{ formatDeliveryRange(scope.row) }}</div>
+                  <div v-if="scope.row.actual_delivery_time">
+                    实际送达：{{ String(scope.row.actual_delivery_time).replace("T", " ").slice(0, 16) }}
+                  </div>
+                </template>
+                <div v-else>暂未设置预计送达时间段</div>
+              </div>
+            </template>
+            <el-tag
+              :type="getDeliveryStatus(scope.row).tag"
+              effect="light"
+              size="small"
+              class="pl-delivery__tag"
+            >
+              {{ getDeliveryStatus(scope.row).name }}
+            </el-tag>
+          </el-tooltip>
           <span v-if="getDeliveryDaysText(scope.row)" class="pl-delivery__days">
             {{ getDeliveryDaysText(scope.row) }}
           </span>
@@ -225,6 +242,7 @@ import {
   getCategoryName,
   getDeliveryStatus,
   getDeliveryDaysText,
+  formatDeliveryRange,
   isDelivered,
   previewDeliveryResult,
 } from "../options.js";
@@ -620,14 +638,18 @@ const canConfirm = (row) => !isDelivered(row) && !!row.expected_delivery_date;
  * 这是不可逆动作（要改只能回详情页撤销），所以列表里也必须过二次确认这一关
  */
 const handleConfirmDelivery = (row) => {
-  const preview = previewDeliveryResult(row.expected_delivery_date);
+  const preview = previewDeliveryResult(
+    row.expected_delivery_date,
+    row.expected_delivery_end_date
+  );
   if (!preview) {
     ElMessage.warning("请先填写预计送达时间");
     return;
   }
+  const rangeText = formatDeliveryRange(row);
 
   ElMessageBox.confirm(
-    `预计送达 ${row.expected_delivery_date}，按今天（北京时间）判定为「${preview.statusName}」，${preview.text}。确认后预计送达时间将锁定，如需修改请到详情页撤销确认。`,
+    `预计送达 ${rangeText}，按今天（北京时间）判定为「${preview.statusName}」，${preview.text}。确认后预计送达时间段将锁定，如需修改请到详情页撤销确认。`,
     `确认送达 · ${row.name_cn || row.product_no || ""}`,
     {
       type: "warning",

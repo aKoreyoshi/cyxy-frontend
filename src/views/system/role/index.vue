@@ -1,11 +1,16 @@
 <template>
   <div class="sys-page">
     <div class="sys-head">
-      <div>
-        <h1 class="sys-title">角色管理</h1>
-        <p class="sys-note">
-          自定义角色并逐个菜单设置「可编辑 / 只读」。只读由后端拦截写接口，不是把按钮藏起来，绕过页面也改不了数据。
-        </p>
+      <div class="cy-head-brand">
+        <span class="cy-page-mark" aria-hidden="true">
+          <i class="iconfont icon-system-role"></i>
+        </span>
+        <div>
+          <h1 class="sys-title">角色管理</h1>
+          <p class="sys-note">
+            自定义角色并逐个菜单设置「可编辑 / 只读」。只读由后端拦截写接口，不是把按钮藏起来，绕过页面也改不了数据。
+          </p>
+        </div>
       </div>
       <div class="sys-head__side">
         <el-button :loading="loading" @click="load">刷新</el-button>

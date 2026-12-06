@@ -44,3 +44,84 @@ export function resolveMenuIcon(menuItem) {
     ""
   );
 }
+
+/* ---------------------------------------------------------------------------
+ * 侧边栏外层一级菜单分组（2026-12-07）
+ *
+ * 纯前端表现层视觉分组，不修改数据库 sys_menu 结构，不破坏 RBAC 权限与菜单管理。
+ * - 工作台：首页、消息中心
+ * - 核心业务：产品管理、物流管理、利润分析
+ * - 系统与配置：参数列表、系统管理（其余未显式归类的自定义目录自动兜底归入此组）
+ * ------------------------------------------------------------------------- */
+export const SIDEBAR_MENU_GROUPS = [
+  {
+    key: "workspace",
+    label: "工作台",
+    routeNames: ["HOME", "MESSAGE_ROOT"],
+    urls: ["/home"],
+    titles: ["首页", "消息中心"],
+  },
+  {
+    key: "business",
+    label: "核心业务",
+    routeNames: ["PRODUCT_ROOT", "LOGISTICS_ROOT", "PROFIT_ROOT"],
+    urls: [],
+    titles: ["产品管理", "物流管理", "利润分析"],
+  },
+  {
+    key: "system",
+    label: "系统与配置",
+    routeNames: ["PARAMS_ROOT", "SYSTEM_ROOT", "TOOLS_ROOT"],
+    urls: [],
+    titles: ["参数列表", "系统管理", "运营工具"],
+  },
+];
+
+/** 判断单个一级菜单是否可渲染（有可见子节点，或自身带跳转 url） */
+function isRenderableRootMenu(item) {
+  if (!item) return false;
+  const children = item[menuKey.children];
+  if (Array.isArray(children) && children.length > 0) return true;
+  return Boolean(item[menuKey.url]);
+}
+
+function matchGroup(item) {
+  const rn = item.routeName || item.route_name || item.name || "";
+  const url = item[menuKey.url] || "";
+  const title = item[menuKey.title] || "";
+  for (const g of SIDEBAR_MENU_GROUPS) {
+    if (rn && g.routeNames.includes(rn)) return g.key;
+    if (url && g.urls.includes(url)) return g.key;
+    if (title && g.titles.includes(title)) return g.key;
+  }
+  return "system";
+}
+
+function orderInGroup(item, group) {
+  const rn = item.routeName || item.route_name || item.name || "";
+  const title = item[menuKey.title] || "";
+  const rnIdx = group.routeNames.indexOf(rn);
+  if (rnIdx !== -1) return rnIdx;
+  const titleIdx = group.titles.indexOf(title);
+  if (titleIdx !== -1) return titleIdx;
+  return 999;
+}
+
+/**
+ * 将后端下发的一级菜单树按 3 大视觉分组归类并排序。
+ * 自动剔除空目录与空分组（如普通角色无「系统管理」权限时只显示有权限项）。
+ */
+export function groupSidebarMenu(menu = []) {
+  const buckets = new Map(SIDEBAR_MENU_GROUPS.map((g) => [g.key, []]));
+  for (const item of menu || []) {
+    if (!isRenderableRootMenu(item)) continue;
+    const key = matchGroup(item);
+    buckets.get(key).push(item);
+  }
+  return SIDEBAR_MENU_GROUPS.map((g) => {
+    const items = (buckets.get(g.key) || []).sort(
+      (a, b) => orderInGroup(a, g) - orderInGroup(b, g)
+    );
+    return { key: g.key, label: g.label, items };
+  }).filter((g) => g.items.length > 0);
+}

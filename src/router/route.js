@@ -7,8 +7,9 @@
 // ⚠️ 菜单表里每条有 url 的记录，这里都必须有同名 path 的路由，
 //    否则 router/index.js 的路由守卫会把它判成 404。
 
-// 运营工具
+// 利润分析
 const ToolsProfitCalculator = () => import("@/views/tools/profit-calculator/index.vue");
+const ProfitRecords = () => import("@/views/profit/records/index.vue");
 // 产品管理
 const ProductList = () => import("@/views/product/list/index.vue");
 const ProductForm = () => import("@/views/product/form/index.vue");
@@ -36,8 +37,9 @@ const ShipmentList = () => import("@/views/shipment/list/index.vue");
 const LogisticsConfig = () => import("@/views/shipment/config/index.vue");
 
 const route = [
-  // 运营工具
+  // 利润分析（利润测算保留原 /tools/profit-calculator 路径兼容）
   { path: "/tools/profit-calculator", name: "ToolsProfitCalculator", component: ToolsProfitCalculator },
+  { path: "/profit/records", name: "ProfitRecords", component: ProfitRecords },
 
   // 产品管理
   { path: "/product/list", name: "ProductList", component: ProductList },
