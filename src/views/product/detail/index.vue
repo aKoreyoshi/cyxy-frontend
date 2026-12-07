@@ -106,6 +106,24 @@
           <el-descriptions-item label="采购合计（裸价+包材+运费）">
             <span class="strong">{{ money(purchaseTotal) }}</span>
           </el-descriptions-item>
+          <el-descriptions-item label="杂费 (成本) 合计">
+            <span class="strong num">{{ money(detail.misc_cost_total) }}</span>
+          </el-descriptions-item>
+          <el-descriptions-item label="杂费 (成本) 明细">
+            <div v-if="miscCostItems.length > 0" class="misc-tag-list">
+              <el-tag
+                v-for="(item, idx) in miscCostItems"
+                :key="idx"
+                size="small"
+                effect="plain"
+                type="info"
+                class="misc-tag-item"
+              >
+                {{ item.name }}：￥{{ Number(item.amount || 0).toFixed(2) }}
+              </el-tag>
+            </div>
+            <span v-else>--</span>
+          </el-descriptions-item>
           <el-descriptions-item label="1688 采购链接" :span="2">
             <template v-if="detail.source_url">
               <el-link :href="detail.source_url" target="_blank" type="primary">
@@ -430,7 +448,12 @@ const fn_getDetail = (id, autoEdit = false) => {
 
 // 进入编辑态：拿一份副本去改，取消时原始数据不受影响
 const handleEdit = () => {
-  form.value = { ...detail };
+  form.value = {
+    ...detail,
+    misc_cost_items: Array.isArray(detail.misc_cost_items)
+      ? detail.misc_cost_items.map((item) => ({ ...item }))
+      : [],
+  };
   editing.value = true;
 };
 
@@ -578,6 +601,10 @@ function resetDetail(data) {
   Object.assign(detail, data);
 }
 
+const miscCostItems = computed(() =>
+  Array.isArray(detail.misc_cost_items) ? detail.misc_cost_items : []
+);
+
 // 采购合计 = 采购单价 + 包材/贴标 + 平均国内运费
 const purchaseTotal = computed(() =>
   ["purchase_price", "package_cost", "avg_domestic_shipping"].reduce(
@@ -661,6 +688,20 @@ const sizeTier = computed(() => {
   .strong {
     font-weight: 600;
     color: var(--el-text-color-primary);
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .misc-tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .misc-tag-item {
+    font-variant-numeric: tabular-nums;
   }
 
   .remark-box {

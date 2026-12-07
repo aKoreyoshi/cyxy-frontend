@@ -163,8 +163,11 @@
       </el-col>
     </el-row>
 
-    <!-- ============ 分组 02：采购与供应 ============ -->
-    <el-row :gutter="0" class="form-section">
+    <!-- ============ 分组 02：采购与供应 ============
+         ⚠️ 2026-12-07 布局约定：给本卡加 form-section--supply，宽屏下锁定与左侧
+            「01 基础信息」严格等高（height: 0; min-height: 100%; overflow-y: auto），
+            动态新增多条杂费(成本)时仅在卡内上下滚动，不撑高破坏左右对齐。 -->
+    <el-row :gutter="0" class="form-section form-section--supply">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
           <span class="form-section__index">02</span>
@@ -219,6 +222,69 @@
           >
             <template #append>￥/件</template>
           </el-input>
+        </el-form-item>
+      </el-col>
+      <el-col :span="24" class="misc-cost-col">
+        <el-form-item
+          label="杂费 (成本)"
+          prop="misc_cost_items"
+          ref="miscCostItemRef"
+        >
+          <div class="misc-cost-box">
+            <div v-if="miscCostList.length > 0" class="misc-cost-rows">
+              <div
+                v-for="(item, idx) in miscCostList"
+                :key="idx"
+                class="misc-cost-row"
+              >
+                <div class="misc-cost-row__group">
+                  <el-input
+                    v-model="item.name"
+                    maxlength="50"
+                    placeholder="杂费项（如：包装箱 / 配件）"
+                    class="misc-cost-row__name"
+                    @blur="validateMiscField"
+                  />
+                  <span class="misc-cost-row__colon">：</span>
+                  <el-input
+                    v-model.number="item.amount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="金额"
+                    class="misc-cost-row__amount"
+                    @blur="validateMiscField"
+                  >
+                    <template #append>￥/件</template>
+                  </el-input>
+                </div>
+                <el-button
+                  class="misc-cost-row__del"
+                  :icon="Close"
+                  circle
+                  plain
+                  size="small"
+                  title="删除该杂费项"
+                  @click="handleRemoveMiscCost(idx)"
+                />
+              </div>
+            </div>
+
+            <div class="misc-cost-actions">
+              <el-button
+                class="misc-cost-add-btn"
+                size="small"
+                :icon="Plus"
+                @click="handleAddMiscCost"
+              >
+                新增杂费 (成本)
+              </el-button>
+              <span v-if="miscCostList.length > 0" class="misc-cost-summary">
+                共 {{ miscCostList.length }} 项 · 合计
+                <strong>￥{{ miscCostTotal.toFixed(2) }}/件</strong>
+              </span>
+            </div>
+          </div>
         </el-form-item>
       </el-col>
     </el-row>
@@ -582,7 +648,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
-import { Plus } from "@element-plus/icons-vue";
+import { Close, Plus } from "@element-plus/icons-vue";
 import {
   FIRST_LEG_METHOD_OPTIONS,
   SHIPPING_METHOD_OPTIONS,
@@ -619,7 +685,39 @@ const IMAGE_MAX_SIZE = 10 * 1024 * 1024; // 10MB
 
 const uploadRef = ref();
 const imageItemRef = ref();
+const miscCostItemRef = ref();
 const imageUploading = ref(false);
+
+/* ------------------------------------------------------------------ */
+/* 杂费(成本)动态项：默认不显示空行，点一次「新增」加一行               */
+/* ------------------------------------------------------------------ */
+const miscCostList = computed(() =>
+  Array.isArray(form.value?.misc_cost_items) ? form.value.misc_cost_items : []
+);
+
+const miscCostTotal = computed(() =>
+  miscCostList.value.reduce((acc, item) => {
+    const n = Number(item?.amount);
+    return acc + (Number.isFinite(n) && n >= 0 ? n : 0);
+  }, 0)
+);
+
+const handleAddMiscCost = () => {
+  if (!Array.isArray(form.value.misc_cost_items)) {
+    form.value.misc_cost_items = [];
+  }
+  form.value.misc_cost_items.push({ name: "", amount: null });
+};
+
+const handleRemoveMiscCost = (index) => {
+  if (!Array.isArray(form.value.misc_cost_items)) return;
+  form.value.misc_cost_items.splice(index, 1);
+  miscCostItemRef.value?.clearValidate();
+};
+
+const validateMiscField = () => {
+  miscCostItemRef.value?.validate("blur").catch(() => {});
+};
 
 // 已有 URL / 编辑态回显 / 刚上传成功的 URL，都能直接当 src
 const imageUrl = computed(() => form.value.main_image || "");
@@ -821,6 +919,112 @@ defineExpose({
       var(--cy-shell-ease, ease);
   }
 
+  /* 02 采购与供应：宽屏双列下严格锁定与左侧「01 基础信息」等高，
+     height: 0 + min-height: 100% 让本卡不撑高第一行轨道，多出的动态杂费行在卡内上下滚动。 */
+  :deep(.form-section--supply) {
+    height: 0;
+    min-height: 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow-y: auto;
+    scrollbar-width: thin;
+
+    > .el-col {
+      flex: 0 0 auto;
+    }
+  }
+
+  .misc-cost-col {
+    margin-top: 2px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--el-border-color);
+  }
+
+  .misc-cost-box {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .misc-cost-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .misc-cost-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .misc-cost-row__group {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .misc-cost-row__name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .misc-cost-row__colon {
+    flex: none;
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    user-select: none;
+  }
+
+  .misc-cost-row__amount {
+    width: 150px;
+    flex: none;
+
+    :deep(.el-input__inner) {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .misc-cost-row__del {
+    flex: none;
+  }
+
+  .misc-cost-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .misc-cost-add-btn {
+    border-style: dashed;
+    border-color: var(--el-color-primary);
+    color: var(--el-color-primary);
+    background-color: transparent;
+
+    &:hover,
+    &:focus {
+      border-color: var(--el-color-primary);
+      color: var(--el-color-primary);
+      background-color: var(--el-color-primary-light-9);
+    }
+  }
+
+  .misc-cost-summary {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      color: var(--el-color-primary);
+      font-weight: 600;
+    }
+  }
+
   /* 卡头：编号 + 组名。故意不放图标方块、不放彩色竖条 ——
      6 张卡各来一个强调色会变成装饰噪音；编号用等宽数字安静地说明顺序。 */
   :deep(.form-section__head) {
@@ -858,6 +1062,12 @@ defineExpose({
      通宽卡的多列要一起降成单列，否则 3 列挤在窄屏里会互相压字。 */
   @media (max-width: 1100px) {
     grid-template-columns: minmax(0, 1fr);
+
+    :deep(.form-section--supply) {
+      height: auto;
+      min-height: 0;
+      overflow-y: visible;
+    }
 
     :deep(.form-section--double),
     :deep(.form-section--triple) {

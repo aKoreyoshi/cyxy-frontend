@@ -59,6 +59,7 @@ const createDefaultForm = () => ({
   moq: null,
   package_cost: null,
   avg_domestic_shipping: null,
+  misc_cost_items: [],
   net_weight_g: null,
   packaged_weight_g: null,
   length_cm: null,

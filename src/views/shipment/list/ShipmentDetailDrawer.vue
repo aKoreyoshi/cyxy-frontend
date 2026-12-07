@@ -102,8 +102,8 @@
               <span class="sd-info-val tabular-nums">{{ detail.shipped_date || "—" }}</span>
             </div>
             <div class="sd-info-item">
-              <span class="sd-info-label">预计送达日</span>
-              <span class="sd-info-val tabular-nums">{{ detail.expected_delivery_date || "—" }}</span>
+              <span class="sd-info-label">预计送达时间</span>
+              <span class="sd-info-val tabular-nums">{{ formatDeliveryRange(detail) }}</span>
             </div>
             <div class="sd-info-item">
               <span class="sd-info-label">总箱数 / 总件数</span>
@@ -447,6 +447,14 @@ function goProduct(productId) {
 
 function copyText(text) {
   navigator.clipboard?.writeText(text).then(() => ElMessage.success("单号已复制"));
+}
+
+function formatDeliveryRange(row) {
+  const start = row?.expected_delivery_date;
+  const end = row?.expected_delivery_end_date || start;
+  if (!start && !end) return "—";
+  if (start && end && start !== end) return `${start} ~ ${end}`;
+  return start || end;
 }
 
 function formatDateTime(val) {

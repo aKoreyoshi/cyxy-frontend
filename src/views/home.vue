@@ -113,7 +113,7 @@
             <span v-if="item.is_delayed" class="shipment-dash__delay">
               延误 +{{ item.overdue_days }}天
             </span>
-            <span class="mail-card__time">{{ formatMailTime(item.latest_event_time) || item.expected_delivery_date || "" }}</span>
+            <span class="mail-card__time">{{ formatMailTime(item.latest_event_time) || formatShipmentDeliveryRange(item) || "" }}</span>
           </div>
         </div>
         <div v-else class="shipment-dash-empty">
@@ -394,6 +394,14 @@ async function handleHomeMarkAllRead() {
   } finally {
     markingAllMail.value = false;
   }
+}
+
+function formatShipmentDeliveryRange(item) {
+  const start = item?.expected_delivery_date;
+  const end = item?.expected_delivery_end_date || start;
+  if (!start && !end) return "";
+  if (start && end && start !== end) return `${start} ~ ${end}`;
+  return start || end;
 }
 
 async function handleHomeMarkAllShipmentRead() {

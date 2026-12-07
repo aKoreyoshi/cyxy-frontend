@@ -226,6 +226,13 @@ const METRIC_GROUPS = [
         format: (it) => `￥${fmtNum(it.result?.purchase_cost)}`,
       },
       {
+        key: "misc_cost_cny",
+        label: "杂费 (成本) (￥)",
+        highlight: "min",
+        raw: (it) => Number(it.result?.misc_cost_cny ?? 0),
+        format: (it) => `￥${fmtNum(it.result?.misc_cost_cny ?? 0)}`,
+      },
+      {
         key: "order_quantity",
         label: "商品数量（单订单）",
         raw: (it) => Number(it.result?.order_quantity ?? 1),

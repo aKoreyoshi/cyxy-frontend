@@ -51,15 +51,21 @@
               style="width: 100%"
             />
           </el-form-item>
-          <el-form-item label="预计送达日期">
+          <el-form-item label="预计送达时间段" class="sf-span-2">
             <el-date-picker
-              v-model="form.expected_delivery_date"
-              type="date"
+              v-model="expectedDeliveryRange"
+              type="daterange"
+              range-separator="至"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
               value-format="YYYY-MM-DD"
-              placeholder="用于延误预警"
+              clearable
               style="width: 100%"
             />
           </el-form-item>
+        </div>
+
+        <div class="sf-grid sf-grid--4 sf-grid--mt">
           <el-form-item label="当前业务状态">
             <el-select v-model="form.shipment_status" style="width: 100%">
               <el-option label="待发货" value="PENDING" />
@@ -79,7 +85,7 @@
               v-model="form.total_units"
               :min="0"
               controls-position="right"
-              placeholder="留空自动汇总关联产品"
+              placeholder="留空自动汇总"
               style="width: 100%"
             />
           </el-form-item>
@@ -233,7 +239,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { createShipment, updateShipment, getCarrierOptions } from "@/api/shipment.js";
 import request from "@/utils/request.js";
@@ -250,6 +256,25 @@ const carrierOptions = reactive({ forwarders: [], last_miles: [] });
 const productOptions = ref([]);
 
 const form = reactive(defaultForm());
+
+/** 预计送达时间段双向映射：[expected_delivery_date, expected_delivery_end_date] */
+const expectedDeliveryRange = computed({
+  get() {
+    const start = form.expected_delivery_date;
+    const end = form.expected_delivery_end_date || start;
+    if (!start && !end) return null;
+    return [start || end, end || start];
+  },
+  set(val) {
+    if (Array.isArray(val) && val.length === 2 && val[0] && val[1]) {
+      form.expected_delivery_date = val[0];
+      form.expected_delivery_end_date = val[1];
+    } else {
+      form.expected_delivery_date = null;
+      form.expected_delivery_end_date = null;
+    }
+  },
+});
 
 function defaultForm() {
   return {
@@ -270,6 +295,7 @@ function defaultForm() {
     total_units: null,
     shipped_date: null,
     expected_delivery_date: null,
+    expected_delivery_end_date: null,
     shipment_status: "IN_TRANSIT",
     remark: "",
     items: [],
@@ -392,6 +418,18 @@ async function handleSubmit() {
   max-height: 68vh;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+.sf-span-2 {
+  grid-column: span 2;
+}
+
+.sf-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sf-grid--mt {
+  margin-top: 2px;
 }
 
 .sf-section {

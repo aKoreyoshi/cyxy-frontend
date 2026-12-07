@@ -111,6 +111,10 @@
               <span class="kv-item__v num">￥{{ fmt(detail.result.purchase_cost) }}</span>
             </div>
             <div class="kv-item">
+              <span class="kv-item__k">杂费 (成本)</span>
+              <span class="kv-item__v num">￥{{ fmt(detail.result.misc_cost_cny) }}</span>
+            </div>
+            <div class="kv-item">
               <span class="kv-item__k">单件头程费用</span>
               <span class="kv-item__v num">￥{{ fmt(detail.result.first_leg_cost_cny) }}</span>
             </div>

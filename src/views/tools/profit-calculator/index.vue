@@ -351,8 +351,9 @@
             </div>
           </template>
           <el-form label-position="top">
+            <!-- 第一层（2 列）：人民币单件固定成本，均乘以顶部商品数量进入总成本与垫资成本 -->
             <el-row :gutter="16">
-              <el-col :span="12">
+              <el-col :xs="24" :sm="12" :md="12">
                 <el-form-item label="采购/生产成本 (含运费)">
                   <el-input
                     v-model.number="form.purchaseCost"
@@ -363,21 +364,50 @@
                   </el-input>
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="12" :md="12">
+                <el-form-item>
+                  <template #label>
+                    <div class="misc-cost-label">
+                      <span>杂费 (成本)</span>
+                      <el-button
+                        v-if="isMiscCostOverridden"
+                        link
+                        type="primary"
+                        size="small"
+                        @click="handleRestoreMiscCost"
+                      >
+                        恢复产品值
+                      </el-button>
+                    </div>
+                  </template>
+                  <el-input
+                    v-model.number="form.miscCostCny"
+                    type="number"
+                    min="0"
+                  >
+                    <template #append>￥</template>
+                  </el-input>
+                  <div class="calc-hint">{{ miscCostHint }}</div>
+                </el-form-item>
+              </el-col>
+            </el-row>
+            <!-- 第二层（3 列）：按售价计提的百分比费用，与上方人民币固定成本清晰分层 -->
+            <el-row :gutter="16">
+              <el-col :xs="24" :sm="8" :md="8">
                 <el-form-item label="广告费用占比">
                   <el-input v-model.number="form.adRate" type="number" min="0">
                     <template #append>%</template>
                   </el-input>
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="8" :md="8">
                 <el-form-item label="VAT 费用 (仅限欧洲)">
                   <el-input v-model.number="form.vatRate" type="number" min="0">
                     <template #append>%</template>
                   </el-input>
                 </el-form-item>
               </el-col>
-              <el-col :span="12">
+              <el-col :xs="24" :sm="8" :md="8">
                 <el-form-item label="其它杂费">
                   <el-input
                     v-model.number="form.miscRate"
@@ -397,6 +427,12 @@
                   <span class="calc-value strong">{{
                     money(result.totalCostCny)
                   }}</span>
+                  <span
+                    v-if="(result.orderQuantity ?? 1) > 1"
+                    class="calc-hint"
+                  >
+                    采购 / 杂费 / 头程已按 {{ result.orderQuantity }} 件核算
+                  </span>
                 </div>
               </el-col>
               <el-col :span="12">
@@ -405,6 +441,12 @@
                   <span class="calc-value">{{
                     money(result.advanceCostCny)
                   }}</span>
+                  <span
+                    v-if="(result.orderQuantity ?? 1) > 1"
+                    class="calc-hint"
+                  >
+                    含 {{ result.orderQuantity }} 件采购 + 杂费 + 头程 + 佣金
+                  </span>
                 </div>
               </el-col>
             </el-row>
@@ -1128,6 +1170,44 @@ const optionsLoading = ref(false);
 const prefillLoading = ref(false);
 const saving = ref(false);
 
+// 关联产品带出的杂费(成本)明细与原始合计（瞬时状态，用于输入框下展示摘要与「恢复产品值」）
+const productMiscCostItems = ref([]);
+const productMiscCostTotal = ref(null);
+
+const isMiscCostOverridden = computed(() => {
+  if (!selectedProductId.value || productMiscCostTotal.value === null) {
+    return false;
+  }
+  const cur = Number(form.value.miscCostCny) || 0;
+  return Math.abs(cur - Number(productMiscCostTotal.value)) > 0.001;
+});
+
+const miscCostHint = computed(() => {
+  if (!selectedProductId.value) {
+    return "未关联产品，请手动填写单件杂费成本（无则填 0）";
+  }
+  const items = productMiscCostItems.value || [];
+  if (items.length === 0) {
+    return isMiscCostOverridden.value
+      ? "关联产品暂无杂费记录（当前为手动覆盖值）"
+      : "关联产品暂无杂费记录，已自动填充 0，可手动修改";
+  }
+  const detailText = items
+    .map((it) => `${it.name} ￥${Number(it.amount || 0).toFixed(2)}`)
+    .join(" + ");
+  return isMiscCostOverridden.value
+    ? `已手动覆盖（产品原明细：${detailText} = ￥${Number(
+        productMiscCostTotal.value || 0
+      ).toFixed(2)}）`
+    : `已带出：${detailText}`;
+});
+
+const handleRestoreMiscCost = () => {
+  if (productMiscCostTotal.value !== null) {
+    form.value.miscCostCny = Number(productMiscCostTotal.value);
+  }
+};
+
 const searchProducts = async (keyword) => {
   optionsLoading.value = true;
   try {
@@ -1161,7 +1241,9 @@ const searchProducts = async (keyword) => {
 /** 选中产品：调后端 prefill 回填（佣金类目故意不带出，每轮手选） */
 const handleProductChange = async (id) => {
   if (!id) {
-    // 清除选择：只解除关联，表单数值保留供继续微调；若方案名是自动生成的则一并清空
+    // 清除选择：只解除关联，表单数值保留供继续微调；清空产品杂费明细提示
+    productMiscCostItems.value = [];
+    productMiscCostTotal.value = null;
     if (!planNameManual.value) {
       planName.value = "";
     }
@@ -1203,6 +1285,7 @@ const applyPrefill = async (data, productId) => {
     ["height", "height"],
     ["weight_kg", "weightKg"],
     ["purchase_cost", "purchaseCost"],
+    ["misc_cost_cny", "miscCostCny"],
     ["sale_price_usd", "salePriceUsd"],
     ["first_leg_price", "firstLegPrice"],
     // exchange_rate 故意不放在 numMap 里：汇率统一由「最新汇率」管理，
@@ -1267,6 +1350,19 @@ const applyPrefill = async (data, productId) => {
     f.firstLegUnitCostCny = Number(perUnit.toFixed(4));
   }
 
+  // 关联产品杂费明细摘要（无杂费时归 0，避免残留上一个产品的杂费）
+  productMiscCostItems.value = Array.isArray(data.misc_cost_items)
+    ? data.misc_cost_items
+    : [];
+  const syncedMisc =
+    data.misc_cost_cny !== null &&
+    data.misc_cost_cny !== undefined &&
+    data.misc_cost_cny !== ""
+      ? Number(data.misc_cost_cny)
+      : 0;
+  productMiscCostTotal.value = syncedMisc;
+  f.miscCostCny = syncedMisc;
+
   // 汇率单独处理：后端 prefill 带出的同样是全局参数「最新汇率」，
   // 但只有用户没手改过时才覆盖，避免突然抹掉用户刚填的结算汇率
   if (!exchangeRateManual.value && data.exchange_rate != null) {
@@ -1304,6 +1400,7 @@ const handleSave = async () => {
       height: f.height,
       weight_kg: f.weightKg,
       purchase_cost: f.purchaseCost,
+      misc_cost_cny: f.miscCostCny,
       ad_rate: f.adRate,
       vat_rate: f.vatRate,
       misc_rate: f.miscRate,
@@ -1393,6 +1490,7 @@ const tryEntryLoadRecord = async () => {
       height: numOr(plan?.height, numOr(res?.size_cm_h, 0)),
       weightKg: numOr(plan?.weight_kg, 0),
       purchaseCost: numOr(plan?.purchase_cost, numOr(res?.purchase_cost, 0)),
+      miscCostCny: numOr(plan?.misc_cost_cny, numOr(res?.misc_cost_cny, 0)),
       adRate: numOr(
         plan?.ad_rate,
         res?.ad_rate != null ? Number(res.ad_rate) * 100 : 0
@@ -1699,6 +1797,8 @@ const detailRows = computed(() => {
 /* ---------- 操作 ---------- */
 const handleReset = () => {
   form.value = createDefaultForm();
+  productMiscCostItems.value = [];
+  productMiscCostTotal.value = null;
   // 示例数据的汇率是前端常量 6.68（只在接口挂了时兜底），重置后要重新对齐最新汇率
   exchangeRateManual.value = false;
   // 表单既然回到示例值，尾程退货费也该重新按计费重带出，不能继续留着
@@ -1715,6 +1815,7 @@ const handleClear = () => {
     width: 0,
     height: 0,
     purchaseCost: 0,
+    miscCostCny: 0,
     adRate: 0,
     vatRate: 0,
     miscRate: 0,
@@ -1749,6 +1850,8 @@ const handleClear = () => {
   exchangeRateManual.value = false;
   returnFeeManual.value = false;
   planNameManual.value = false;
+  productMiscCostItems.value = [];
+  productMiscCostTotal.value = null;
   if (selectedProductId.value) {
     applyDefaultPlanNameIfNeeded(selectedProductId.value, true);
   } else {
@@ -2389,6 +2492,14 @@ const handleClear = () => {
 
   .product-bar__qty-input {
     width: 130px;
+  }
+
+  .misc-cost-label {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   /* 两个全局按钮的容器已上移到 .page-brand__actions，此处不再留样式 */

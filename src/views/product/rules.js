@@ -69,6 +69,46 @@ export const PRODUCT_FORM_RULES = {
   purchase_price: requiredPositive("采购单价"),
   // 包邮场景下运费为 0 是合理的，所以只禁负数
   avg_domestic_shipping: requiredNonNegative("平均国内运费"),
+  // 杂费(成本)动态项：允许不填（数组为空）；一旦新增行则必须填全名称与非负金额，不允许半成品
+  misc_cost_items: [
+    {
+      validator: (rule, value, callback) => {
+        if (!Array.isArray(value) || value.length === 0) {
+          callback();
+          return;
+        }
+        for (let i = 0; i < value.length; i++) {
+          const item = value[i];
+          const rowNo = i + 1;
+          const name = item?.name == null ? "" : String(item.name).trim();
+          const amt = item?.amount;
+          if (!name) {
+            callback(new Error(`请填写第 ${rowNo} 项杂费名称，或删除该行`));
+            return;
+          }
+          if (name.length > 50) {
+            callback(new Error(`第 ${rowNo} 项杂费名称不能超过 50 个字符`));
+            return;
+          }
+          if (
+            amt === "" ||
+            amt === null ||
+            amt === undefined ||
+            !Number.isFinite(Number(amt))
+          ) {
+            callback(new Error(`请填写第 ${rowNo} 项杂费金额`));
+            return;
+          }
+          if (Number(amt) < 0) {
+            callback(new Error(`第 ${rowNo} 项杂费金额不能为负数`));
+            return;
+          }
+        }
+        callback();
+      },
+      trigger: ["blur", "change"],
+    },
+  ],
 
   net_weight_g: requiredPositive("产品净重"),
   packaged_weight_g: requiredPositive("含包装实重"),

@@ -205,15 +205,19 @@ export function calculate(form) {
   const vatRate = pct(form.vatRate);
   const miscRate = pct(form.miscRate);
   const purchaseCost = Number(form.purchaseCost) || 0;
+  const miscCostCny = Number(form.miscCostCny) || 0;
   const storageFeeUsd = Number(form.storageFeeUsd) || 0;
   // 两笔新增费用（入库配置费 / 月度仓储费）：与佣金、配送费、合仓费同口径进括号 × 汇率
   // 空值按 0 处理，填 0 时与原公式完全一致（回归基准不受影响）
   const inboundConfigFeeUsd = Number(form.inboundConfigFeeUsd) || 0;
   const monthlyStorageUsd = Number(form.monthlyStorageUsd) || 0;
 
+  // 2026-12-07 口径补齐：采购/生产成本与杂费(成本)均为单件成本，与头程一致乘以商品数量进入整单总成本与垫资成本
+  // 数量默认 1 且杂费为 0 时与原公式完全等价，历史方案与回归基准零漂移
+  const purchaseOrderCostCny = orderQuantity * purchaseCost;
+  const miscOrderCostCny = orderQuantity * miscCostCny;
+
   // 到手收入 / 总成本：用「佣金金额」替代原来的「佣金费率 × 售价」，单一费率时结果完全一致
-  // ⚠️ 头程代入「整单」而不是「单件」：单件输入框只是新来源，用户 2026-11-23 明确
-  //    最终参与成本计算的是「头程总费用 (单个订单)」。数量默认 1 时两者相等。
   const revenueCny = price * rate;
   const totalCostCny =
     ((adRate + vatRate + miscRate) * price +
@@ -222,12 +226,13 @@ export function calculate(form) {
       storageFeeUsd +
       inboundConfigFeeUsd +
       monthlyStorageUsd) * rate +
-    purchaseCost +
+    purchaseOrderCostCny +
+    miscOrderCostCny +
     returnCostCny +
     firstLegOrderCostCny;
 
   const advanceCostCny =
-    purchaseCost + firstLegOrderCostCny + commission.amount * rate;
+    purchaseOrderCostCny + miscOrderCostCny + firstLegOrderCostCny + commission.amount * rate;
   const fbaTotalCny =
     (fba.fee + storageFeeUsd + returnFeeUsd + inboundConfigFeeUsd + monthlyStorageUsd) * rate +
     returnCostCny;
@@ -262,6 +267,9 @@ export function calculate(form) {
     thresholdDiff,
     returnCostCny,
     purchaseCost,
+    miscCostCny,
+    purchaseOrderCostCny,
+    miscOrderCostCny,
     storageFeeUsd,
     inboundConfigFeeUsd,
     monthlyStorageUsd,
@@ -290,6 +298,7 @@ export function createDefaultForm() {
     width: 25,
     height: 3,
     purchaseCost: 15.22,
+    miscCostCny: 0,
     adRate: 15,
     vatRate: 0,
     miscRate: 1,

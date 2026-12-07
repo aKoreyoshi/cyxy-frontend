@@ -225,9 +225,9 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="预计送达" width="128">
+        <el-table-column label="预计送达" width="186">
           <template #default="{ row }">
-            <div class="tabular-nums">{{ row.expected_delivery_date || "—" }}</div>
+            <div class="tabular-nums">{{ formatDeliveryRange(row) }}</div>
             <div v-if="row.is_delayed" class="sl-delay-text tabular-nums">
               延误 +{{ row.overdue_days }} 天
             </div>
@@ -534,6 +534,14 @@ async function handleDelete(id) {
     drawerVisible.value = false;
   }
   await refreshAll();
+}
+
+function formatDeliveryRange(row) {
+  const start = row?.expected_delivery_date;
+  const end = row?.expected_delivery_end_date || start;
+  if (!start && !end) return "—";
+  if (start && end && start !== end) return `${start} ~ ${end}`;
+  return start || end;
 }
 
 function formatDateTime(val) {
