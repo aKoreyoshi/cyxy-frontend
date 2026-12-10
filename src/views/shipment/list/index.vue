@@ -315,6 +315,7 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ElMessage } from "element-plus";
+import { useCommon } from "@/hooks/useCommon.js";
 import { useUserStore } from "@/stores/user.js";
 import { useShipmentNoticeStore } from "@/stores/shipmentNotice.js";
 import {
@@ -329,6 +330,7 @@ import ShipmentDetailDrawer from "./ShipmentDetailDrawer.vue";
 
 const route = useRoute();
 const router = useRouter();
+const { getRouteParams, removeRouteParams } = useCommon();
 const userStore = useUserStore();
 const shipmentNoticeStore = useShipmentNoticeStore();
 
@@ -338,7 +340,8 @@ const syncingId = ref(null);
 const summaryLoaded = ref(false);
 const rows = ref([]);
 const total = ref(0);
-const activeKpi = ref("ALL");
+// 默认选中「在途货件」，避免历史已签收货件随时间累积淹没当前关注项
+const activeKpi = ref("IN_TRANSIT");
 
 const formVisible = ref(false);
 const editingData = ref(null);
@@ -360,11 +363,11 @@ const summary = reactive({
 
 const query = reactive({
   keyword: "",
-  shipmentStatus: "",
+  shipmentStatus: "ACTIVE_TRANSIT",
   alertType: "",
   shippingMethod: "",
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 10,
 });
 
 const canEdit = computed(() => {
@@ -376,6 +379,17 @@ const canEdit = computed(() => {
 });
 
 onMounted(async () => {
+  // 从产品详情页点击关联货件跳入时，会通过 store/query 传入 keyword；
+  // 此时自动切至「全部货件」，避免目标货件已签收而在默认「在途」视图下搜不到
+  const routeParam = getRouteParams() || {};
+  const incomingKeyword = routeParam.keyword || route.query.keyword;
+  if (incomingKeyword) {
+    query.keyword = String(incomingKeyword);
+    activeKpi.value = "ALL";
+    query.shipmentStatus = "";
+    query.alertType = "";
+    if (routeParam.keyword) removeRouteParams();
+  }
   await refreshAll();
   checkOpenIdFromQuery();
 });
@@ -444,8 +458,26 @@ function toggleKpi(key) {
   loadList();
 }
 
+function syncActiveKpiFromQuery() {
+  if (!query.shipmentStatus && !query.alertType) {
+    activeKpi.value = "ALL";
+  } else if (query.shipmentStatus === "ACTIVE_TRANSIT" && !query.alertType) {
+    activeKpi.value = "IN_TRANSIT";
+  } else if (query.shipmentStatus === "DELIVERED" && !query.alertType) {
+    activeKpi.value = "DELIVERED";
+  } else if (query.shipmentStatus === "CLOSED" && !query.alertType) {
+    activeKpi.value = "CLOSED";
+  } else if (!query.shipmentStatus && query.alertType === "RISK") {
+    activeKpi.value = "RISK";
+  } else if (!query.shipmentStatus && query.alertType === "DELAYED") {
+    activeKpi.value = "DELAYED";
+  } else {
+    activeKpi.value = "";
+  }
+}
+
 function handleFilterChange() {
-  activeKpi.value = (!query.shipmentStatus && !query.alertType) ? "ALL" : "";
+  syncActiveKpiFromQuery();
   query.pageNumber = 1;
   loadList();
 }
@@ -456,9 +488,10 @@ function handleSearch() {
 }
 
 function handleReset() {
-  activeKpi.value = "ALL";
+  // 重置回到页面默认视角「在途货件」
+  activeKpi.value = "IN_TRANSIT";
   query.keyword = "";
-  query.shipmentStatus = "";
+  query.shipmentStatus = "ACTIVE_TRANSIT";
   query.alertType = "";
   query.shippingMethod = "";
   query.pageNumber = 1;

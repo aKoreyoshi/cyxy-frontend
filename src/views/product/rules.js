@@ -56,20 +56,19 @@ const requiredNonNegative = label => [
   },
 ];
 
-export const PRODUCT_FORM_RULES = {
-  product_no: requiredText("产品编号"),
+export const PRODUCT_BASE_RULES = {
+  product_sku: requiredText("产品 SKU"),
   name_cn: requiredText("产品名称（中文）"),
   category_code: requiredSelect("产品类目"),
   status: requiredSelect("产品状态"),
-
-  // 主图改成选图上传后，校验仍是「非空字符串」，只把提示文案改成上传口径
   main_image: requiredText("产品主图"),
-  source_url: requiredText("1688 采购链接"),
+  net_weight_g: requiredPositive("产品净重"),
+};
 
+export const PRODUCT_BATCH_RULES = {
+  source_url: requiredText("1688 采购链接"),
   purchase_price: requiredPositive("采购单价"),
-  // 包邮场景下运费为 0 是合理的，所以只禁负数
   avg_domestic_shipping: requiredNonNegative("平均国内运费"),
-  // 杂费(成本)动态项：允许不填（数组为空）；一旦新增行则必须填全名称与非负金额，不允许半成品
   misc_cost_items: [
     {
       validator: (rule, value, callback) => {
@@ -109,10 +108,13 @@ export const PRODUCT_FORM_RULES = {
       trigger: ["blur", "change"],
     },
   ],
-
-  net_weight_g: requiredPositive("产品净重"),
   packaged_weight_g: requiredPositive("含包装实重"),
   length_cm: requiredPositive("包装长"),
   width_cm: requiredPositive("包装宽"),
   height_cm: requiredPositive("包装高"),
+};
+
+export const PRODUCT_FORM_RULES = {
+  ...PRODUCT_BASE_RULES,
+  ...PRODUCT_BATCH_RULES,
 };

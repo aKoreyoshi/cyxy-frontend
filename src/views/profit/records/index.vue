@@ -159,25 +159,30 @@
           </template>
         </el-table-column>
 
-        <!-- 主信息列：产品聚合行 / 历史方案子节点 / 未关联独立行 -->
+        <!-- 主信息列：一级款号分组 / 二级产品聚合行 / 三级历史方案子节点 / 未关联独立行 -->
         <el-table-column label="产品 / 测算方案" min-width="260">
           <template #default="{ row }">
-            <!-- 产品聚合父节点 -->
-            <div v-if="row.node_type === 'PRODUCT'" class="node-product">
-              <div class="node-product__info">
-                <div class="node-product__title">
-                  <span class="node-product__no num">{{ row.product_no }}</span>
-                  <span class="node-product__name" :title="row.product_name_cn">{{
-                    row.product_name_cn
-                  }}</span>
-                  <span class="count-pill num">共 {{ row.calc_count }} 次</span>
-                  <el-tag v-if="row.product_deleted" type="info" size="small">
-                    已删除
-                  </el-tag>
-                </div>
-                <div class="node-product__sub">
-                  最近一次测算 · 展开查看全部 {{ row.calc_count }} 条记录
-                </div>
+            <!-- 一级：款号分组父节点（同 spu_code 下 ≥ 2 款产品） -->
+            <div v-if="row.node_type === 'SPU_GROUP'" class="node-product">
+              <div class="node-product__title">
+                <span class="node-product__no num">{{ row.spu_code }}</span>
+                <span class="count-pill num">
+                  共 {{ row.sku_count }} 款 · {{ row.calc_count }} 次
+                </span>
+              </div>
+            </div>
+
+            <!-- 二级（或单款顶级）：产品聚合节点，单行紧凑展示 -->
+            <div v-else-if="row.node_type === 'PRODUCT'" class="node-product">
+              <div class="node-product__title">
+                <span class="node-product__no num">{{ row.product_sku }}</span>
+                <span class="node-product__name" :title="row.product_name_cn">{{
+                  row.product_name_cn
+                }}</span>
+                <span class="count-pill num">共 {{ row.calc_count }} 次</span>
+                <el-tag v-if="row.product_deleted" type="info" size="small">
+                  已删除
+                </el-tag>
               </div>
             </div>
 
@@ -191,6 +196,15 @@
                   effect="light"
                 >
                   最新
+                </el-tag>
+                <el-tag
+                  v-if="row.batch_seq"
+                  type="primary"
+                  size="small"
+                  effect="plain"
+                  class="num"
+                >
+                  第 {{ row.batch_seq }} 批
                 </el-tag>
                 <el-tag
                   v-if="row.source === 'MANUAL' && row.merged_time"
@@ -224,7 +238,11 @@
 
         <el-table-column label="件数" width="68" align="right">
           <template #default="{ row }">
-            <span v-if="row.node_type === 'PRODUCT'" class="muted">--</span>
+            <span
+              v-if="row.node_type === 'PRODUCT' || row.node_type === 'SPU_GROUP'"
+              class="muted"
+              >--</span
+            >
             <span v-else class="num">{{ row.order_quantity || 1 }}</span>
           </template>
         </el-table-column>
@@ -277,7 +295,11 @@
 
         <el-table-column label="测算人" width="90" show-overflow-tooltip>
           <template #default="{ row }">
-            <span v-if="row.node_type === 'PRODUCT'" class="muted">--</span>
+            <span
+              v-if="row.node_type === 'PRODUCT' || row.node_type === 'SPU_GROUP'"
+              class="muted"
+              >--</span
+            >
             <span v-else>{{ row.created_by_name || "--" }}</span>
           </template>
         </el-table-column>
@@ -292,8 +314,19 @@
 
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
-            <!-- 产品聚合父节点操作 -->
-            <div v-if="row.node_type === 'PRODUCT'" class="row-actions">
+            <!-- 一级款号分组操作：展开 / 收起 -->
+            <div v-if="row.node_type === 'SPU_GROUP'" class="row-actions">
+              <el-button
+                link
+                type="primary"
+                @click="toggleRowExpand(row)"
+              >
+                {{ expandedRowKeys.includes(row.row_key) ? "收起" : "展开" }}
+              </el-button>
+            </div>
+
+            <!-- 产品聚合节点操作 -->
+            <div v-else-if="row.node_type === 'PRODUCT'" class="row-actions">
               <el-button
                 v-if="!row.product_deleted"
                 link
@@ -485,7 +518,7 @@ const summary = reactive({
 
 const query = reactive({
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 10,
   linkStatus: "ALL",
   keyword: "",
   marginStatus: "",
@@ -566,11 +599,20 @@ const loadTree = async () => {
       summary.unlinked_record_count = res.summary.unlinked_record_count || 0;
     }
 
-    // 定向筛选产品、关键词或状态过滤时自动展开命中的产品节点
+    // 定向筛选产品、关键词或状态过滤时自动展开命中的款号分组与产品节点
     if (query.productId || query.keyword?.trim() || query.marginStatus) {
-      expandedRowKeys.value = rows.value
-        .filter((r) => r.node_type === "PRODUCT")
-        .map((r) => r.row_key);
+      const keys = [];
+      for (const r of rows.value) {
+        if (r.node_type === "SPU_GROUP") {
+          keys.push(r.row_key);
+          for (const child of r.children || []) {
+            if (child.node_type === "PRODUCT") keys.push(child.row_key);
+          }
+        } else if (r.node_type === "PRODUCT") {
+          keys.push(r.row_key);
+        }
+      }
+      expandedRowKeys.value = keys;
     }
   } catch (e) {
     /* ignore */
@@ -624,7 +666,17 @@ const handleExpandChange = (row, expanded) => {
   }
 };
 
+const toggleRowExpand = (row) => {
+  const key = row.row_key;
+  if (expandedRowKeys.value.includes(key)) {
+    expandedRowKeys.value = expandedRowKeys.value.filter((k) => k !== key);
+  } else {
+    expandedRowKeys.value = [...expandedRowKeys.value, key];
+  }
+};
+
 const tableRowClassName = ({ row }) => {
+  if (row.node_type === "SPU_GROUP") return "row-spu-group";
   if (row.node_type === "PRODUCT") return "row-product";
   if (row.node_type === "UNLINKED_RESULT") return "row-unlinked";
   return "row-child";
@@ -810,7 +862,7 @@ const handleNewCalc = () => {
 const handleCalcForProduct = (productRow) => {
   toPage("ToolsProfitCalculator", {
     productId: productRow.product_id,
-    productName: `${productRow.product_no} ${productRow.product_name_cn || ""}`.trim(),
+    productName: `${productRow.product_sku} ${productRow.product_name_cn || ""}`.trim(),
   });
 };
 
@@ -844,7 +896,7 @@ onMounted(() => {
   const pid = params.productId || route.query.productId;
   if (pid) {
     query.productId = Number(pid);
-    focusedProductLabel.value = params.productNo || "";
+    focusedProductLabel.value = params.productSku || params.productNo || "";
   }
   loadTree();
 });
@@ -984,6 +1036,19 @@ onMounted(() => {
 .records-table {
   width: 100%;
 
+  :deep(.el-table__header-wrapper th.el-table__cell) {
+    padding: 11px 0;
+  }
+
+  :deep(.el-table__body td.el-table__cell) {
+    padding: 13px 0;
+  }
+
+  :deep(.row-spu-group) {
+    background-color: var(--el-fill-color-light);
+    font-weight: 600;
+  }
+
   :deep(.row-product) {
     background-color: var(--el-fill-color-lighter);
     font-weight: 500;
@@ -993,10 +1058,6 @@ onMounted(() => {
 .node-product {
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.node-product__info {
   min-width: 0;
 }
 
@@ -1004,18 +1065,21 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
 }
 
 .node-product__no {
   font-weight: 700;
   color: var(--el-text-color-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .node-product__name {
   color: var(--el-text-color-primary);
   font-weight: 600;
-  max-width: 240px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1026,14 +1090,11 @@ onMounted(() => {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  flex-shrink: 0;
   background: var(--neon, #b4ff39);
   color: var(--neon-on, #000000);
-}
-
-.node-product__sub {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
 }
 
 .node-child__title,

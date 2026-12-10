@@ -46,6 +46,15 @@ export const getProductList = params => {
   });
 };
 
+// 混合树形列表（按 spu_code 聚合 ≥2 款变体，单款平铺）
+export const getProductTree = params => {
+  return request({
+    url: "/api/product/tree",
+    method: "get",
+    params,
+  });
+};
+
 // 产品详情
 export const getProductDetail = id => {
   if (USE_MOCK) return Promise.resolve(getMockById(id));
@@ -104,6 +113,56 @@ export const deleteProduct = id => {
     url: "/api/product/delete",
     method: "post",
     data: { id },
+  });
+};
+
+/* ------------------------- 补货 / 发货批次接口 ------------------------- */
+
+export const createProductBatch = data => {
+  return request({
+    url: "/api/product/batch/create",
+    method: "post",
+    data,
+  });
+};
+
+export const updateProductBatch = (id, data) => {
+  return request({
+    url: "/api/product/batch/update",
+    method: "post",
+    data: { id, ...data },
+  });
+};
+
+export const deleteProductBatch = id => {
+  return request({
+    url: "/api/product/batch/delete",
+    method: "post",
+    data: { id },
+  });
+};
+
+export const confirmBatchDelivery = id => {
+  return request({
+    url: "/api/product/batch/confirm-delivery",
+    method: "post",
+    data: { id },
+  });
+};
+
+export const cancelBatchDelivery = id => {
+  return request({
+    url: "/api/product/batch/cancel-delivery",
+    method: "post",
+    data: { id },
+  });
+};
+
+export const getProductBatchOptions = productId => {
+  return request({
+    url: "/api/product/batch/options",
+    method: "get",
+    params: { productId },
   });
 };
 

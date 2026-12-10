@@ -233,6 +233,9 @@ import {
   syncMailbox,
   testMailConfig,
 } from "@/api/mail.js";
+import { useMailStore } from "@/stores/mail.js";
+
+const mailStore = useMailStore();
 
 // 已保存授权码时的密文占位哨兵：在 type="password" 输入框中显示为圆点密文，
 // 提交保存/测试连接时若仍为此值则传空字符串，后端自动沿用数据库中已加密的真实授权码。
@@ -251,6 +254,9 @@ const meta = reactive({
   last_sync_status: null,
   last_sync_error: null,
 });
+
+// 记录上一次保存的过滤规则快照，保存时判断白名单/过滤开关是否有调整，决定是否引导一键补拉
+const savedFilterSnapshot = ref(null);
 
 const form = reactive({
   account_name: "163 运营主邮箱",
@@ -322,6 +328,12 @@ function applyData(data) {
   meta.last_sync_time = data.last_sync_time || null;
   meta.last_sync_status = data.last_sync_status || null;
   meta.last_sync_error = data.last_sync_error || null;
+
+  savedFilterSnapshot.value = {
+    filter_enabled: form.filter_enabled,
+    filter_senders: form.filter_senders.trim(),
+    filter_keywords: form.filter_keywords.trim(),
+  };
 }
 
 async function loadConfig() {
@@ -341,6 +353,20 @@ async function handleSave() {
     ElMessage.warning("首次配置请填写 163 客户端授权码");
     return;
   }
+  const prev = savedFilterSnapshot.value;
+  const hadAuthBefore = meta.has_auth_code;
+  const filterRuleChanged =
+    hadAuthBefore &&
+    prev &&
+    (prev.filter_enabled !== payload.filter_enabled ||
+      prev.filter_senders !== (payload.filter_senders || "").trim() ||
+      prev.filter_keywords !== (payload.filter_keywords || "").trim());
+  // 规则放宽或调整（例如新增白名单发件人/域名、关键词，或关闭过滤开关）时引导补拉近 7 天
+  const shouldOfferLookback =
+    filterRuleChanged &&
+    payload.enabled === 1 &&
+    (payload.filter_enabled === 0 || prev.filter_enabled === 1);
+
   saving.value = true;
   try {
     const data = await saveMailConfig(payload);
@@ -348,6 +374,39 @@ async function handleSave() {
     ElMessage.success("邮箱配置已保存");
   } finally {
     saving.value = false;
+  }
+
+  if (shouldOfferLookback) {
+    try {
+      await ElMessageBox.confirm(
+        "检测到白名单/过滤规则已更新。由于常规增量同步不会回头扫描之前已跳过的旧邮件，是否立即按新规则补拉近 7 天遗漏邮件？（不重置游标，已入库邮件不会重复创建）",
+        "是否立即补拉近期遗漏邮件？",
+        {
+          type: "info",
+          confirmButtonText: "立即补拉近 7 天",
+          cancelButtonText: "暂不补拉",
+        }
+      );
+    } catch {
+      return;
+    }
+    resyncing.value = true;
+    try {
+      const res = await syncMailbox({ lookbackDays: 7 });
+      const fetched = Number(res?.fetched_count || 0);
+      const skipped = Number(res?.skipped_count || 0);
+      if (fetched > 0) {
+        ElMessage.success(
+          `近 7 天补拉完成：新补入 ${fetched} 封${skipped > 0 ? `，仍过滤跳过 ${skipped} 封` : ""}`
+        );
+      } else {
+        ElMessage.info("近 7 天补拉完成：未发现新的遗漏邮件");
+      }
+      await loadConfig();
+      mailStore.fetchUnreadSummary({ silent: true, notifyOnIncrease: false });
+    } finally {
+      resyncing.value = false;
+    }
   }
 }
 

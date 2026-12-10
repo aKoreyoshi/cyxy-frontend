@@ -36,7 +36,7 @@
             <template v-if="detail.product">
               <span class="detail-hero__product-label">归属产品</span>
               <span class="detail-hero__product-val">
-                {{ detail.product.product_no }} {{ detail.product.name_cn }}
+                {{ detail.product.product_sku || detail.product.product_no }} {{ detail.product.name_cn }}
               </span>
               <el-tag v-if="detail.product.deleted" type="info" size="small">
                 产品已删除

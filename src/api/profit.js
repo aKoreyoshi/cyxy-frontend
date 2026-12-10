@@ -44,11 +44,15 @@ export const getProductOptions = keyword => {
  * 最新汇率 / 上次手填费用（入库配置费 / 月度仓储费 / 合仓费）。
  * 注意：佣金类目故意不带出（两套字典不联动，每轮手选）。
  */
-export const getProductPrefill = productId => {
+export const getProductPrefill = (productId, batchId = null) => {
+  const params = { productId };
+  if (batchId != null && batchId !== "") {
+    params.batchId = batchId;
+  }
   return request({
     url: "/api/profit/product-prefill",
     method: "get",
-    params: { productId },
+    params,
   });
 };
 

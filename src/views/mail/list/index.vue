@@ -26,10 +26,24 @@
         >
           全部标为已读
         </el-button>
-        <el-button type="primary" :loading="syncing" @click="handleSync">
-          <el-icon class="mr-1"><Refresh /></el-icon>
-          立即同步
-        </el-button>
+        <el-dropdown
+          split-button
+          type="primary"
+          trigger="click"
+          :disabled="syncing"
+          @click="handleSync"
+          @command="handleLookbackSync"
+        >
+          <el-icon class="mr-1" :class="{ 'is-loading': syncing }"><Refresh /></el-icon>
+          {{ syncing ? "同步中…" : "立即同步" }}
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item :command="3">补拉近 3 天漏收邮件</el-dropdown-item>
+              <el-dropdown-item :command="7">补拉近 7 天漏收邮件</el-dropdown-item>
+              <el-dropdown-item :command="14">补拉近 14 天漏收邮件</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </div>
 
@@ -177,7 +191,7 @@
           :total="total"
           layout="total, sizes, prev, pager, next"
           background
-          @size-change="loadList"
+          @size-change="handleSearch"
           @current-change="loadList"
         />
       </div>
@@ -321,7 +335,7 @@ const downloadingId = ref(null);
 
 const query = reactive({
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 10,
   keyword: "",
   readStatus: "ALL",
   hasAttachment: false,
@@ -482,12 +496,37 @@ async function handleMarkAllRead() {
 }
 
 async function handleSync() {
+  if (syncing.value) return;
   syncing.value = true;
   try {
     const res = await syncMailbox(false);
     const fetched = Number(res?.fetched_count || 0);
     const skipped = Number(res?.skipped_count || 0);
     ElMessage.success(`同步完成：新增 ${fetched} 封${skipped > 0 ? `，过滤跳过 ${skipped} 封` : ""}`);
+    await loadList();
+    mailStore.fetchUnreadSummary({ silent: true, notifyOnIncrease: false });
+  } finally {
+    syncing.value = false;
+  }
+}
+
+/** 增量回溯补拉：不重置游标，按当前白名单补扫近 N 天漏收邮件（已入库邮件自动幂等跳过） */
+async function handleLookbackSync(days) {
+  if (syncing.value) return;
+  syncing.value = true;
+  try {
+    const res = await syncMailbox({ lookbackDays: Number(days) });
+    const fetched = Number(res?.fetched_count || 0);
+    const skipped = Number(res?.skipped_count || 0);
+    if (fetched > 0) {
+      ElMessage.success(
+        `近 ${days} 天补拉完成：新补入 ${fetched} 封${skipped > 0 ? `，仍过滤跳过 ${skipped} 封` : ""}`
+      );
+    } else {
+      ElMessage.info(
+        `近 ${days} 天补拉完成：未发现新的遗漏邮件${skipped > 0 ? `（仍过滤跳过 ${skipped} 封）` : ""}`
+      );
+    }
     await loadList();
     mailStore.fetchUnreadSummary({ silent: true, notifyOnIncrease: false });
   } finally {

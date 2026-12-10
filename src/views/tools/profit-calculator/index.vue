@@ -62,10 +62,25 @@
                 :value="i.value"
               />
             </el-select>
+            <el-select
+              v-if="selectedProductId"
+              v-model="selectedBatchId"
+              placeholder="选择补货批次"
+              :loading="batchOptionsLoading"
+              style="width: 220px"
+              @change="handleBatchChange"
+            >
+              <el-option
+                v-for="b in batchOptions"
+                :key="b.id"
+                :label="b.label"
+                :value="b.id"
+              />
+            </el-select>
             <span class="product-bar__mode">
               {{
                 selectedProductId
-                  ? "已关联产品：保存时同步更新该产品的 FBA 费用"
+                  ? "已关联产品批次：保存时同步更新该批次的 FBA 费用"
                   : "手动测算：保存只记方案，不关联任何产品"
               }}
             </span>
@@ -918,7 +933,7 @@ import {
   getProfitRecordDetail,
 } from "@/api/profit.js";
 // 关联产品时后端若仍是旧进程（返回的 DTO 缺单件头程字段），用它兜底取产品档案原始费用
-import { getProductDetail } from "@/api/product.js";
+import { getProductDetail, getProductBatchOptions } from "@/api/product.js";
 // 汇率：当前生效值走全局参数「最新汇率」，趋势数据走 /api/dict/exchange-rate，两者别混用
 import {
   getLatestExchangeRate,
@@ -1167,8 +1182,47 @@ const unitLabel = computed(() =>
 // selectedProductId / productOptions / planName 已由上方 storeToRefs 从草稿取回，
 // 这里只留纯瞬时的加载与保存状态 —— 它们不该被持久化，刷新后必须重新置位。
 const optionsLoading = ref(false);
+const batchOptionsLoading = ref(false);
+const batchOptions = ref([]);
+const selectedBatchId = ref(null);
 const prefillLoading = ref(false);
 const saving = ref(false);
+
+const loadBatchOptions = async (productId) => {
+  if (!productId) {
+    batchOptions.value = [];
+    selectedBatchId.value = null;
+    return [];
+  }
+  batchOptionsLoading.value = true;
+  try {
+    const list = await getProductBatchOptions(productId);
+    batchOptions.value = Array.isArray(list) ? list : [];
+    return batchOptions.value;
+  } catch (e) {
+    batchOptions.value = [];
+    return [];
+  } finally {
+    batchOptionsLoading.value = false;
+  }
+};
+
+const handleBatchChange = async (batchId) => {
+  if (!selectedProductId.value || !batchId) return;
+  prefillLoading.value = true;
+  try {
+    const data = await getProductPrefill(selectedProductId.value, batchId);
+    await applyPrefill(data, selectedProductId.value);
+    const hit = batchOptions.value.find((b) => String(b.id) === String(batchId));
+    ElMessage.success(
+      `已切换至 ${hit?.label || "所选批次"}，相关成本与包装尺寸已更新`
+    );
+  } catch (e) {
+    /* ignore */
+  } finally {
+    prefillLoading.value = false;
+  }
+};
 
 // 关联产品带出的杂费(成本)明细与原始合计（瞬时状态，用于输入框下展示摘要与「恢复产品值」）
 const productMiscCostItems = ref([]);
@@ -1238,10 +1292,11 @@ const searchProducts = async (keyword) => {
   }
 };
 
-/** 选中产品：调后端 prefill 回填（佣金类目故意不带出，每轮手选） */
-const handleProductChange = async (id) => {
+/** 选中产品：调后端加载批次并 prefill 回填（佣金类目故意不带出，每轮手选） */
+const handleProductChange = async (id, preferredBatchId = null) => {
   if (!id) {
-    // 清除选择：只解除关联，表单数值保留供继续微调；清空产品杂费明细提示
+    batchOptions.value = [];
+    selectedBatchId.value = null;
     productMiscCostItems.value = [];
     productMiscCostTotal.value = null;
     if (!planNameManual.value) {
@@ -1252,13 +1307,20 @@ const handleProductChange = async (id) => {
   applyDefaultPlanNameIfNeeded(id, false);
   prefillLoading.value = true;
   try {
-    const data = await getProductPrefill(id);
+    const bList = await loadBatchOptions(id);
+    const targetBatchId =
+      preferredBatchId ||
+      (bList.length > 0 ? bList[bList.length - 1].id : null);
+    selectedBatchId.value = targetBatchId ? Number(targetBatchId) : null;
+    const data = await getProductPrefill(id, selectedBatchId.value);
+    if (data?.batch_id) {
+      selectedBatchId.value = Number(data.batch_id);
+    }
     await applyPrefill(data, id);
-    // 若下拉里尚未解析到产品编号（如刚跳转进来），再补一次默认方案名
     if (!planName.value?.trim()) {
       applyDefaultPlanNameIfNeeded(id, false);
     }
-    ElMessage.success("已带出产品信息，请补选佣金类目等手填项后测算");
+    ElMessage.success("已带出该批次产品信息，请补选佣金类目等手填项后测算");
   } catch (e) {
     /* ignore */
   } finally {
@@ -1393,6 +1455,7 @@ const handleSave = async () => {
     //    与后端 DTO、profit_plan 存储口径一致；返回值里的比率才是小数
     const r = await saveProfit({
       product_id: selectedProductId.value || null,
+      batch_id: selectedBatchId.value || null,
       plan_name: trimmedName,
       size_unit: f.sizeUnit,
       length: f.length,
@@ -1459,9 +1522,10 @@ const tryEntryLoadRecord = async () => {
     // 1. 回填关联产品（已删除产品不再绑定，按手动试算载入）
     if (prod && !prod.deleted) {
       selectedProductId.value = String(prod.id);
+      const sku = prod.product_sku || prod.product_no || "";
       const opt = {
         value: String(prod.id),
-        label: `${prod.product_no} ${prod.name_cn || ""}`.trim(),
+        label: `${sku} ${prod.name_cn || ""}`.trim(),
       };
       if (
         !(productOptions.value || []).some(
@@ -1470,10 +1534,14 @@ const tryEntryLoadRecord = async () => {
       ) {
         productOptions.value = [opt, ...(productOptions.value || [])];
       }
-      planName.value = buildDefaultPlanName(prod.product_no);
+      await loadBatchOptions(prod.id);
+      selectedBatchId.value = plan?.batch_id || res?.batch_id || null;
+      planName.value = buildDefaultPlanName(sku);
       planNameManual.value = false;
     } else {
       selectedProductId.value = null;
+      selectedBatchId.value = null;
+      batchOptions.value = [];
       planName.value = "";
       planNameManual.value = false;
     }
@@ -1558,13 +1626,27 @@ const tryEntryLoadRecord = async () => {
 
 /* ---------- 入口跳转：列表 / 详情页「测算利润」按钮带产品过来 ---------- */
 const tryEntryProduct = async () => {
-  // toPage 走 store 传参，URL query 兜底；用完即清，避免下次从菜单进来还带旧参数
   const params = getRouteParams("ToolsProfitCalculator") || {};
   if (params.productId) removeRouteParams("ToolsProfitCalculator");
   const productId = params.productId || route.query.product_id;
-  if (!productId) return;
-  if (Number(productId) === Number(selectedProductId.value)) {
+  const batchId = params.batchId || route.query.batch_id || null;
+  if (!productId) {
+    if (selectedProductId.value && batchOptions.value.length === 0) {
+      const bList = await loadBatchOptions(selectedProductId.value);
+      if (!selectedBatchId.value && bList.length > 0) {
+        selectedBatchId.value = bList[bList.length - 1].id;
+      }
+    }
+    return;
+  }
+  if (
+    Number(productId) === Number(selectedProductId.value) &&
+    (!batchId || Number(batchId) === Number(selectedBatchId.value))
+  ) {
     applyDefaultPlanNameIfNeeded(selectedProductId.value, false);
+    if (batchOptions.value.length === 0) {
+      await loadBatchOptions(selectedProductId.value);
+    }
     return;
   }
 
@@ -1572,12 +1654,11 @@ const tryEntryProduct = async () => {
   const productName =
     params.productName || decodeURIComponent(route.query.product_name || "");
   if (productName) {
-    // 先塞一条已知 label，避免下拉显示成裸 id
     productOptions.value = [
       { value: selectedProductId.value, label: productName },
     ];
   }
-  await handleProductChange(selectedProductId.value);
+  await handleProductChange(selectedProductId.value, batchId);
 };
 
 onMounted(async () => {

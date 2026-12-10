@@ -49,7 +49,9 @@
       <template v-if="result.fail_count === 0">
         <el-alert type="success" :closable="false" show-icon>
           <template #title>
-            导入成功，共 {{ result.success_count }} 条产品已入库
+            导入成功，共 {{ result.success_count }} 行入库（新建产品
+            {{ result.created_product_count ?? result.success_count }} 个，追加补货批次
+            {{ result.appended_batch_count ?? 0 }} 批）
           </template>
         </el-alert>
       </template>
@@ -63,7 +65,7 @@
 
         <el-table :data="result.errors" size="small" border class="pi-result__table" max-height="260">
           <el-table-column prop="row_num" label="行号" width="70" align="center" />
-          <el-table-column prop="product_no" label="产品编号" width="150">
+          <el-table-column prop="product_no" label="产品 SKU" width="150">
             <template #default="{ row }">{{ row.product_no || "--" }}</template>
           </el-table-column>
           <el-table-column prop="column" label="出错列" width="140" />

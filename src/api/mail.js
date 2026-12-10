@@ -56,12 +56,24 @@ export function markAllMailsRead() {
   });
 }
 
-/** 手动触发 163 增量同步；resetCursor=true 时重置游标重拉近期邮件 */
-export function syncMailbox(resetCursor = false) {
+/**
+ * 手动触发 163 同步：
+ * - syncMailbox(false) / syncMailbox()：常规增量同步
+ * - syncMailbox(true) / syncMailbox({ resetCursor: true })：重置游标全量重扫
+ * - syncMailbox({ lookbackDays: 7 })：不重置游标，增量回溯补拉近 N 天漏收邮件
+ */
+export function syncMailbox(options = false) {
+  const payload =
+    typeof options === "object" && options !== null
+      ? {
+          reset_cursor: Boolean(options.resetCursor),
+          ...(options.lookbackDays ? { lookback_days: Number(options.lookbackDays) } : {}),
+        }
+      : { reset_cursor: Boolean(options) };
   return request({
     url: "/api/mail/sync",
     method: "post",
-    data: { reset_cursor: resetCursor },
+    data: payload,
     timeout: 120000,
   });
 }

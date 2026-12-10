@@ -10,7 +10,7 @@
     <div v-loading="loading" class="compare-wrap">
       <div class="compare-toolbar">
         <div class="compare-product" v-if="compareData?.product">
-          <span class="compare-product__no">{{ compareData.product.product_no }}</span>
+          <span class="compare-product__no">{{ compareData.product.product_sku || compareData.product.product_no }}</span>
           <span class="compare-product__name">{{ compareData.product.name_cn }}</span>
           <el-tag size="small" effect="plain" round>
             共对比 {{ activeItems.length }} 个方案

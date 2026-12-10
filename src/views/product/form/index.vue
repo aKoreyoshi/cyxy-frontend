@@ -47,12 +47,17 @@ const submitting = ref(false);
 
 // 默认表单：与 product 表字段同名，新增时直接整体提交
 const createDefaultForm = () => ({
-  product_no: "",
+  product_sku: "",
+  spu_code: "",
   name_cn: "",
   name_en: "",
   main_image: "",
   category_code: "",
   competitor_asin: "",
+  net_weight_g: null,
+  product_length_cm: null,
+  product_width_cm: null,
+  product_height_cm: null,
   source_url: "",
   supplier: "",
   purchase_price: null,
@@ -60,7 +65,6 @@ const createDefaultForm = () => ({
   package_cost: null,
   avg_domestic_shipping: null,
   misc_cost_items: [],
-  net_weight_g: null,
   packaged_weight_g: null,
   length_cm: null,
   width_cm: null,

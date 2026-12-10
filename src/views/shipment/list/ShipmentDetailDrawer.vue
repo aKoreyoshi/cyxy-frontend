@@ -140,10 +140,10 @@
             <h3 class="sd-section__title">关联系统产品（{{ detail.items.length }} 款）</h3>
           </div>
           <el-table :data="detail.items" size="small" border style="width: 100%">
-            <el-table-column prop="product_no" label="产品编号" width="140">
+            <el-table-column prop="product_sku" label="产品 SKU" width="140">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="goProduct(row.product_id)">
-                  {{ row.product_no }}
+                  {{ row.product_sku || row.product_no }}
                 </el-button>
               </template>
             </el-table-column>

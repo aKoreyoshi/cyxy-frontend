@@ -186,8 +186,12 @@ export function isDelivered(row) {
 }
 
 /** 配送状态对象；没状态时按「没有预计送达时间 = 未填写」兜底 */
-export function getDeliveryStatus(row) {
-  const code = row?.delivery_status || (row?.expected_delivery_date ? "IN_TRANSIT" : "NOT_SET");
+export function getDeliveryStatus(rowOrCode) {
+  const code =
+    typeof rowOrCode === "string"
+      ? rowOrCode
+      : rowOrCode?.delivery_status ||
+        (rowOrCode?.expected_delivery_date ? "IN_TRANSIT" : "NOT_SET");
   return deliveryStatusMap[code] || deliveryStatusMap.NOT_SET;
 }
 

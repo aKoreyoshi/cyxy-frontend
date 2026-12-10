@@ -5,31 +5,36 @@
     保证「新增能看到什么字段，编辑就能改什么字段」，不会出现两边漂移。
     用法：父组件外面包 <el-form ref="formRef" :model="form" :rules="rules">
   -->
-  <div class="product-form-fields">
-    <!-- ============ 分组 01：基础信息 ============
-         每个分组就是一个 el-row，同时兼作「分节卡」；卡头用 :span="24" 的
-         el-col 占第一行，字段 el-col 统一 24 栅格 → 卡内变成竖向单列。
-         ⚠️ 故意不额外套 <section>：el-row 本来就是 flex 容器，多包一层
-         既要把 500 行模板缩进全部重排，也会切断 el-col 与 el-row 的直接
-         父子关系。el-form-item 的校验靠 provide/inject 注册，不依赖 DOM 层级，
-         但栅格宽度计算依赖 el-col 是 el-row 的直接子元素。
-         ⚠️ 字段列一律用无条件的 :span="24"，不写 :xs / :md：Element 的 md 断点
-         从 992px 才生效、xs 只管到 768px，768~992px 这段两个类都不命中，
-         列宽会塌成内容宽度。竖向单列本来就不需要响应式断点。 -->
-    <el-row :gutter="0" class="form-section">
+  <div class="product-form-fields" :class="[`product-form-fields--${mode}`]">
+    <!-- ============ 分组 01：基础信息 ============ -->
+    <el-row v-if="showBase" :gutter="0" class="form-section">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
           <span class="form-section__index">01</span>
-          <h3 class="form-section__title">基础信息</h3>
+          <h3 class="form-section__title">基础信息与产品规格</h3>
         </header>
       </el-col>
       <el-col :span="24">
-        <el-form-item label="产品编号" prop="product_no">
+        <el-form-item label="产品 SKU" prop="product_sku">
           <el-input
-            v-model="form.product_no"
-            placeholder="如：P-2026-0001"
+            v-model="form.product_sku"
+            placeholder="如：CWD261028001LG"
             clearable
+            @input="handleSkuInput"
           />
+        </el-form-item>
+      </el-col>
+      <el-col :span="24">
+        <el-form-item label="款号 / 分组前缀">
+          <el-input
+            v-model="form.spu_code"
+            placeholder="同款多变体共用前缀（如 CWD261028001），自动提取，可手改"
+            clearable
+            @input="spuManualEdited = true"
+          />
+          <div class="form-tip">
+            相同款号的多个 SKU 会在产品列表中自动归为一组折叠展示
+          </div>
         </el-form-item>
       </el-col>
       <el-col :span="24">
@@ -161,16 +166,62 @@
           </el-form-item>
         </div>
       </el-col>
+      <el-col :span="24">
+        <el-form-item label="竞品 ASIN">
+          <el-input
+            v-model="form.competitor_asin"
+            placeholder="如：B0C8XYZ123"
+            clearable
+          />
+        </el-form-item>
+      </el-col>
+      <el-col :span="24">
+        <el-form-item label="产品净重" prop="net_weight_g">
+          <el-input v-model.number="form.net_weight_g" type="number" min="0">
+            <template #append>g</template>
+          </el-input>
+        </el-form-item>
+      </el-col>
+      <el-col :span="24">
+        <el-form-item label="产品本身尺寸">
+          <div class="dim-triple">
+            <el-input
+              v-model.number="form.product_length_cm"
+              type="number"
+              min="0"
+              placeholder="长"
+            >
+              <template #append>cm</template>
+            </el-input>
+            <span class="dim-triple__sep">×</span>
+            <el-input
+              v-model.number="form.product_width_cm"
+              type="number"
+              min="0"
+              placeholder="宽"
+            >
+              <template #append>cm</template>
+            </el-input>
+            <span class="dim-triple__sep">×</span>
+            <el-input
+              v-model.number="form.product_height_cm"
+              type="number"
+              min="0"
+              placeholder="高"
+            >
+              <template #append>cm</template>
+            </el-input>
+          </div>
+          <div class="form-tip">产品本身长 × 宽 × 高（不含包装，选填）</div>
+        </el-form-item>
+      </el-col>
     </el-row>
 
-    <!-- ============ 分组 02：采购与供应 ============
-         ⚠️ 2026-12-07 布局约定：给本卡加 form-section--supply，宽屏下锁定与左侧
-            「01 基础信息」严格等高（height: 0; min-height: 100%; overflow-y: auto），
-            动态新增多条杂费(成本)时仅在卡内上下滚动，不撑高破坏左右对齐。 -->
-    <el-row :gutter="0" class="form-section form-section--supply">
+    <!-- ============ 分组 02：采购与供应 ============ -->
+    <el-row v-if="showBatch" :gutter="0" class="form-section form-section--supply">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
-          <span class="form-section__index">02</span>
+          <span class="form-section__index">{{ mode === "batch" ? "01" : "02" }}</span>
           <h3 class="form-section__title">采购与供应</h3>
         </header>
       </el-col>
@@ -289,18 +340,14 @@
       </el-col>
     </el-row>
 
-    <!-- ============ 分组 03：重量与尺寸 ============ -->
-    <el-row :gutter="0" class="form-section form-section--triple">
+    <!-- ============ 分组 03：包装重量与尺寸 ============ -->
+    <el-row v-if="showBatch" :gutter="0" class="form-section form-section--triple">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
-          <span class="form-section__index">03</span>
-          <h3 class="form-section__title">重量与尺寸</h3>
+          <span class="form-section__index">{{ mode === "batch" ? "02" : "03" }}</span>
+          <h3 class="form-section__title">包装重量与尺寸</h3>
         </header>
       </el-col>
-      <!-- 通宽卡用 3 列网格：前 3 个字段自动落在第一行、后 3 个落在第二行。
-           ⚠️ 顺序按用户要求调整为「尺寸 → 重量 → 尺寸分段」：
-           尺寸分段是长宽高 + 实重算出来的结果，放在第二行末尾既能紧跟输入项，
-           又不会像单列布局那样被孤零零甩到卡片最底下。 -->
       <el-col :span="24">
         <el-form-item label="包装长" prop="length_cm">
           <el-input v-model.number="form.length_cm" type="number" min="0">
@@ -323,13 +370,6 @@
         </el-form-item>
       </el-col>
       <el-col :span="24">
-        <el-form-item label="产品净重" prop="net_weight_g">
-          <el-input v-model.number="form.net_weight_g" type="number" min="0">
-            <template #append>g</template>
-          </el-input>
-        </el-form-item>
-      </el-col>
-      <el-col :span="24">
         <el-form-item label="含包装实重" prop="packaged_weight_g">
           <el-input
             v-model.number="form.packaged_weight_g"
@@ -338,7 +378,7 @@
           >
             <template #append>g</template>
           </el-input>
-          <div class="form-tip">利润计算取这一列，不是净重</div>
+          <div class="form-tip">利润计算与 FBA 计费取这一列</div>
         </el-form-item>
       </el-col>
       <el-col :span="24">
@@ -353,7 +393,7 @@
               {{ sizeTier.name }}
             </el-tag>
             <span v-else class="size-tier__empty"
-              >填入长/宽/高与含包装实重后自动匹配</span
+              >填入包装长/宽/高与含包装实重后自动匹配</span
             >
             <span v-if="sizeTier" class="form-tip">{{ sizeTier.rule }}</span>
           </div>
@@ -362,10 +402,10 @@
     </el-row>
 
     <!-- ============ 分组 04：头程物流 ============ -->
-    <el-row :gutter="0" class="form-section form-section--double">
+    <el-row v-if="showBatch" :gutter="0" class="form-section form-section--double">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
-          <span class="form-section__index">04</span>
+          <span class="form-section__index">{{ mode === "batch" ? "03" : "04" }}</span>
           <h3 class="form-section__title">头程物流</h3>
         </header>
       </el-col>
@@ -515,9 +555,11 @@
             :disabled="deliveryLocked"
             class="full"
           />
-          <!-- 已确认送达：填不了，但要把「怎么解锁」讲清楚，别让人以为系统坏了 -->
-          <div class="form-tip" v-if="deliveryLocked">
-            已确认送达，预计送达时间段已锁定；需要修改请先到详情页「撤销确认」
+          <div class="form-tip" v-if="lockDelivery">
+            该批次已关联货件动态，预计送达与签收状态随货件自动同步
+          </div>
+          <div class="form-tip" v-else-if="deliveryLocked">
+            已确认送达，预计送达时间段已锁定；需要修改请先在批次卡片点击「撤销确认」
           </div>
           <div class="form-tip" v-else>
             选择预计送达时间段即进入「配送中」；在区间内确认送达判为准时，早于开始日为提前、晚于结束日为晚送达
@@ -564,21 +606,12 @@
     </el-row>
 
     <!-- ============ 分组 05：销售信息 ============ -->
-    <el-row :gutter="0" class="form-section form-section--double">
+    <el-row v-if="showBatch" :gutter="0" class="form-section form-section--double">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
-          <span class="form-section__index">05</span>
+          <span class="form-section__index">{{ mode === "batch" ? "04" : "05" }}</span>
           <h3 class="form-section__title">销售信息</h3>
         </header>
-      </el-col>
-      <el-col :span="24">
-        <el-form-item label="竞品 ASIN">
-          <el-input
-            v-model="form.competitor_asin"
-            placeholder="如：B0C8XYZ123"
-            clearable
-          />
-        </el-form-item>
       </el-col>
       <el-col :span="24">
         <el-form-item label="竞品售价">
@@ -610,7 +643,7 @@
         </el-form-item>
       </el-col>
       <el-col :span="24">
-        <el-form-item label="首批备货量">
+        <el-form-item :label="mode === 'batch' ? '本批备货量' : '首批备货量'">
           <el-input v-model.number="form.first_batch_qty" type="number" min="0">
             <template #append>件</template>
           </el-input>
@@ -618,15 +651,16 @@
       </el-col>
     </el-row>
 
-    <!-- ============ 分组 06：备注 / 风险 ============
-         这一组原本没有 el-row，补一个只为让它和前 5 组一样成为一张分节卡。
-         ⚠️ el-form-item 必须放进 el-col：直接放在 flex 行里不会被拉满宽度，
-         textarea 会缩成一小截。 -->
+    <!-- ============ 分组 06：备注 / 风险 ============ -->
     <el-row :gutter="0" class="form-section">
       <el-col :span="24" class="form-section__head-col">
         <header class="form-section__head">
-          <span class="form-section__index">06</span>
-          <h3 class="form-section__title">备注 / 风险</h3>
+          <span class="form-section__index">{{
+            mode === "base" ? "02" : mode === "batch" ? "05" : "06"
+          }}</span>
+          <h3 class="form-section__title">
+            {{ mode === "batch" ? "批次备注" : "备注 / 风险" }}
+          </h3>
         </header>
       </el-col>
       <el-col :span="24">
@@ -672,8 +706,32 @@ onMounted(() => {
   loadCategoryOptions();
 });
 
+const props = defineProps({
+  mode: { type: String, default: "all" }, // all | base | batch
+  lockDelivery: { type: Boolean, default: false },
+});
+const showBase = computed(() => props.mode !== "batch");
+const showBatch = computed(() => props.mode !== "base");
+
 // 与父组件共享同一个表单对象引用
 const form = defineModel({ type: Object, required: true });
+
+// 款号/分组前缀自动提取（输入 SKU 时若用户未手改过款号，自动回填）
+const spuManualEdited = ref(false);
+const deriveSpuCode = sku => {
+  const s = String(sku || "").trim();
+  if (!s) return "";
+  const m = s.match(/^([A-Za-z]+\d+)/);
+  if (m) return m[1].toUpperCase();
+  const parts = s.split("-");
+  if (parts.length >= 3) return parts.slice(0, -1).join("-").toUpperCase();
+  return "";
+};
+const handleSkuInput = val => {
+  if (!spuManualEdited.value) {
+    form.value.spu_code = deriveSpuCode(val);
+  }
+};
 
 /* ------------------------------------------------------------------ */
 /* 产品主图：选图后先调后端 /api/upload 传到 COS，回填公网 URL          */
@@ -784,7 +842,7 @@ const currentShippingMethod = computed(
 /* 配送状态：确认送达后锁定预计送达时间                                  */
 /* ------------------------------------------------------------------ */
 // 已确认送达 = 实际送达时间有值（与后端口径一致）。此时预计送达时间不可改
-const deliveryLocked = computed(() => isDelivered(form.value));
+const deliveryLocked = computed(() => props.lockDelivery || isDelivered(form.value));
 const deliveryStatusInfo = computed(() => getDeliveryStatus(form.value));
 const deliveryDaysText = computed(() => getDeliveryDaysText(form.value));
 
@@ -1281,6 +1339,31 @@ defineExpose({
       gap: 12px;
       min-height: 0;
       white-space: nowrap; /* 格式清单不折行，避免又变成两行撑高 */
+    }
+  }
+
+  .dim-triple {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+
+    &__sep {
+      color: var(--el-text-color-secondary);
+      flex: none;
+    }
+  }
+
+  &.product-form-fields--batch,
+  &.product-form-fields--base {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+
+    .form-section--supply {
+      height: auto;
+      min-height: 0;
+      overflow-y: visible;
     }
   }
 

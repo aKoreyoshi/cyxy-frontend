@@ -207,14 +207,29 @@
           <el-select
             v-model="it.product_id"
             filterable
-            placeholder="搜索产品编号或中文名"
+            placeholder="搜索产品 SKU 或中文名"
             style="flex: 1"
+            @change="val => handleItemProductChange(it, val)"
           >
             <el-option
               v-for="p in productOptions"
               :key="p.id"
-              :label="`${p.product_no} · ${p.name_cn}`"
+              :label="`${p.product_sku || p.product_no} · ${p.name_cn}`"
               :value="p.id"
+            />
+          </el-select>
+          <el-select
+            v-model="it.batch_id"
+            clearable
+            placeholder="选择补货批次"
+            :disabled="!it.product_id"
+            style="width: 210px; flex-shrink: 0"
+          >
+            <el-option
+              v-for="b in batchOptionsMap[it.product_id] || []"
+              :key="b.id"
+              :label="b.label"
+              :value="b.id"
             />
           </el-select>
           <el-input-number
@@ -222,7 +237,7 @@
             :min="0"
             controls-position="right"
             placeholder="发货件数"
-            style="width: 140px; flex-shrink: 0"
+            style="width: 120px; flex-shrink: 0"
           />
           <el-button link type="danger" @click="form.items.splice(idx, 1)">移除</el-button>
         </div>
@@ -242,6 +257,7 @@
 import { computed, reactive, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import { createShipment, updateShipment, getCarrierOptions } from "@/api/shipment.js";
+import { getProductBatchOptions } from "@/api/product.js";
 import request from "@/utils/request.js";
 
 const props = defineProps({
@@ -254,6 +270,29 @@ const emit = defineEmits(["update:visible", "saved"]);
 const submitting = ref(false);
 const carrierOptions = reactive({ forwarders: [], last_miles: [] });
 const productOptions = ref([]);
+const batchOptionsMap = reactive({});
+
+async function ensureBatchOptions(productId) {
+  if (!productId) return [];
+  if (batchOptionsMap[productId]) return batchOptionsMap[productId];
+  try {
+    const list = await getProductBatchOptions(productId);
+    batchOptionsMap[productId] = Array.isArray(list) ? list : [];
+  } catch {
+    batchOptionsMap[productId] = [];
+  }
+  return batchOptionsMap[productId];
+}
+
+async function handleItemProductChange(it, productId) {
+  it.batch_id = null;
+  if (!productId) return;
+  const list = await ensureBatchOptions(productId);
+  if (list.length > 0) {
+    // 默认选最新一批
+    it.batch_id = list[list.length - 1].id;
+  }
+}
 
 const form = reactive(defaultForm());
 
@@ -321,6 +360,7 @@ function resetFromInitial(data) {
     });
     base.items = (data.items || []).map(i => ({
       product_id: i.product_id,
+      batch_id: i.batch_id || null,
       quantity_shipped: i.quantity_shipped ?? 0,
       quantity_received: i.quantity_received ?? 0,
       seller_sku: i.seller_sku || "",
@@ -346,6 +386,9 @@ async function loadSelectOptions() {
     carrierOptions.forwarders = cRes?.forwarders || [];
     carrierOptions.last_miles = cRes?.last_miles || [];
     productOptions.value = pRes?.rows || [];
+    // 为已关联的明细预加载所属批次下拉
+    const pids = [...new Set(form.items.map(i => i.product_id).filter(Boolean))];
+    await Promise.all(pids.map(pid => ensureBatchOptions(pid)));
   } catch {
     // 忽略下拉容错
   }
@@ -375,6 +418,7 @@ function addTrackingRow() {
 function addItemRow() {
   form.items.push({
     product_id: null,
+    batch_id: null,
     quantity_shipped: 0,
     quantity_received: 0,
   });
